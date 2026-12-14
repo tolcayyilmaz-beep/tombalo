@@ -725,12 +725,8 @@ io.on('connection', (socket) => {
 
     player.ready = true;
 
-    const startedNow = startRoomMatchIfAllReady(code);
-    if (!startedNow) {
-      broadcastRoomState(code);
-    } else {
-      broadcastRoomState(code);
-    }
+    startRoomMatchIfAllReady(code);
+    broadcastRoomState(code);
   });
 
   socket.on('restart_game', () => {
