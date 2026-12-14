@@ -47,6 +47,107 @@
       display: block;
     }
 
+    /* Geyikleri ile Uçan Noel Baba Katmanı (Ana Ekran / Giriş / Kayıt) */
+    #santaSkyLayer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+      display: none;
+    }
+    body.festive-theme #santaSkyLayer {
+      display: block;
+    }
+    .santa-sleigh-rig {
+      position: absolute;
+      top: 10%;
+      left: -340px;
+      width: clamp(220px, 34vw, 310px);
+      opacity: 0;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 6px 14px rgba(250, 204, 21, 0.35));
+    }
+    .santa-sleigh-rig.fly-ltr {
+      animation: santaFlyLTR 11.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+    .santa-sleigh-rig.fly-rtl {
+      animation: santaFlyRTL 11.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+    .santa-sleigh-rig svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .santa-sleigh-rig.fly-rtl svg {
+      transform: scaleX(-1);
+    }
+    .rudolph-nose {
+      animation: noseGlow 0.8s infinite alternate ease-in-out;
+    }
+    .magic-sparkle {
+      animation: sparkleTwinkle 1.1s infinite alternate ease-in-out;
+    }
+    .magic-sparkle:nth-child(2n) { animation-delay: 0.35s; }
+    .magic-sparkle:nth-child(3n) { animation-delay: 0.7s; }
+
+    @keyframes noseGlow {
+      0% { opacity: 0.55; r: 3.2; }
+      100% { opacity: 1; r: 4.8; }
+    }
+    @keyframes sparkleTwinkle {
+      0% { opacity: 0.2; transform: scale(0.7); }
+      100% { opacity: 1; transform: scale(1.25); }
+    }
+    @keyframes santaFlyLTR {
+      0% {
+        transform: translate3d(0, 18px, 0) rotate(-6deg);
+        opacity: 0;
+      }
+      8% {
+        opacity: 0.96;
+      }
+      28% {
+        transform: translate3d(calc(32vw + 95px), -18px, 0) rotate(-3deg);
+      }
+      55% {
+        transform: translate3d(calc(62vw + 190px), 10px, 0) rotate(2deg);
+      }
+      85% {
+        transform: translate3d(calc(92vw + 280px), -14px, 0) rotate(-4deg);
+        opacity: 0.96;
+      }
+      100% {
+        transform: translate3d(calc(115vw + 380px), -28px, 0) rotate(-6deg);
+        opacity: 0;
+      }
+    }
+    @keyframes santaFlyRTL {
+      0% {
+        transform: translate3d(calc(115vw + 380px), 14px, 0) rotate(6deg);
+        opacity: 0;
+      }
+      8% {
+        opacity: 0.96;
+      }
+      30% {
+        transform: translate3d(calc(82vw + 240px), -16px, 0) rotate(3deg);
+      }
+      60% {
+        transform: translate3d(calc(46vw + 130px), 12px, 0) rotate(-2deg);
+      }
+      88% {
+        transform: translate3d(calc(12vw + 30px), -12px, 0) rotate(4deg);
+        opacity: 0.96;
+      }
+      100% {
+        transform: translate3d(-40px, -24px, 0) rotate(6deg);
+        opacity: 0;
+      }
+    }
+
     .app-shell {
       position: relative;
       z-index: 2;
@@ -71,7 +172,7 @@
       flex-shrink: 0;
     }
     body.festive-theme .top-bar {
-      background: rgba(20, 30, 52, 0.9);
+      background: rgba(20, 30, 52, 0.88);
       border-color: rgba(248, 113, 113, 0.45);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     }
@@ -158,7 +259,8 @@
       width: 100%;
     }
     body.festive-theme .panel-card {
-      background: rgba(18, 28, 48, 0.92);
+      background: rgba(18, 28, 48, 0.88);
+      backdrop-filter: blur(4px);
       border: 1px solid rgba(250, 204, 21, 0.35);
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
@@ -775,6 +877,99 @@
 </head>
 <body class="festive-theme">
   <canvas id="snowCanvas"></canvas>
+
+  <!-- Geyikleri ile Uçan Noel Baba Animasyon Katmanı -->
+  <div id="santaSkyLayer" aria-hidden="true">
+    <div id="santaSleighRig" class="santa-sleigh-rig">
+      <svg viewBox="0 0 360 110" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="magicTrailGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0" />
+            <stop offset="65%" stop-color="#fde047" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#fef9c3" stop-opacity="0.9" />
+          </linearGradient>
+          <linearGradient id="sleighRed" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ef4444" />
+            <stop offset="100%" stop-color="#991b1b" />
+          </linearGradient>
+        </defs>
+
+        <!-- Sihirli Yıldız Tozu İzi -->
+        <path d="M 4 74 Q 42 54, 78 68 T 134 62" fill="none" stroke="url(#magicTrailGrad)" stroke-width="5" stroke-linecap="round" />
+        <circle class="magic-sparkle" cx="18" cy="68" r="2.2" fill="#fef08a" />
+        <circle class="magic-sparkle" cx="34" cy="60" r="2.8" fill="#fde047" />
+        <circle class="magic-sparkle" cx="48" cy="73" r="2" fill="#ffffff" />
+        <circle class="magic-sparkle" cx="64" cy="63" r="2.6" fill="#fde047" />
+        <circle class="magic-sparkle" cx="80" cy="70" r="1.9" fill="#fef08a" />
+
+        <!-- Hediye Çuvalı ve Paketler -->
+        <ellipse cx="96" cy="54" rx="15" ry="13" fill="#92400e" />
+        <rect x="85" y="42" width="11" height="10" rx="2" fill="#22c55e" />
+        <rect x="89" y="42" width="3" height="10" fill="#facc15" />
+        <rect x="97" y="40" width="10" height="11" rx="2" fill="#38bdf8" />
+        <rect x="100" y="40" width="3" height="11" fill="#ef4444" />
+
+        <!-- Noel Baba -->
+        <circle cx="118" cy="53" r="11" fill="#dc2626" />
+        <!-- Sakal & Yüz -->
+        <circle cx="120" cy="41" r="6.5" fill="#fed7aa" />
+        <path d="M 114 42 Q 121 53, 127 42 Z" fill="#ffffff" />
+        <!-- Noel Baba Şapkası -->
+        <path d="M 113 37 Q 120 26, 127 37 Z" fill="#dc2626" />
+        <rect x="112.5" y="35.5" width="15" height="3.2" rx="1.6" fill="#ffffff" />
+        <circle cx="112" cy="31" r="2.6" fill="#ffffff" />
+
+        <!-- Kızak Gövdesi ve Alt Kızak Demiri -->
+        <path d="M 78 58 Q 84 76, 114 76 L 136 76 Q 144 66, 134 56 L 126 56 Q 124 63, 112 63 L 88 63 Q 84 56, 78 58 Z" fill="url(#sleighRed)" stroke="#facc15" stroke-width="1.5" />
+        <path d="M 74 82 L 138 82 Q 149 82, 148 72" fill="none" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" />
+        <line x1="92" y1="76" x2="90" y2="82" stroke="#facc15" stroke-width="2" />
+        <line x1="124" y1="76" x2="124" y2="82" stroke="#facc15" stroke-width="2" />
+
+        <!-- Dizginler -->
+        <path d="M 126 51 Q 175 58, 224 49" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.85" />
+        <path d="M 126 51 Q 215 62, 294 46" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.85" />
+
+        <!-- 1. Geyik (Arka) -->
+        <g transform="translate(198, 32)">
+          <ellipse cx="22" cy="24" rx="14" ry="7.5" fill="#92400e" />
+          <path d="M 31 21 L 37 11 L 42 13 L 36 24 Z" fill="#92400e" />
+          <ellipse cx="41" cy="11" rx="6.5" ry="4.5" fill="#a16207" />
+          <!-- Boynuzlar -->
+          <path d="M 38 7 L 35 0 M 36 3 L 32 2 M 41 7 L 42 0 M 41 3 L 45 2" stroke="#fde68a" stroke-width="1.5" stroke-linecap="round" />
+          <!-- Koşan Bacaklar -->
+          <path d="M 12 29 L 5 39 M 16 30 L 13 41 M 29 29 L 36 38 M 32 28 L 41 34" stroke="#78350f" stroke-width="2.3" stroke-linecap="round" />
+          <!-- Kırmızı Koşum Takımı -->
+          <line x1="29" y1="18" x2="33" y2="29" stroke="#ef4444" stroke-width="2.4" />
+          <circle cx="31" cy="24" r="1.6" fill="#facc15" />
+        </g>
+
+        <!-- 2. Geyik (Orta) -->
+        <g transform="translate(248, 27)">
+          <ellipse cx="22" cy="24" rx="14" ry="7.5" fill="#a16207" />
+          <path d="M 31 21 L 37 11 L 42 13 L 36 24 Z" fill="#a16207" />
+          <ellipse cx="41" cy="11" rx="6.5" ry="4.5" fill="#b45309" />
+          <path d="M 38 7 L 35 0 M 36 3 L 32 2 M 41 7 L 42 0 M 41 3 L 45 2" stroke="#fde68a" stroke-width="1.5" stroke-linecap="round" />
+          <path d="M 12 29 L 4 38 M 16 30 L 11 40 M 29 29 L 37 37 M 32 28 L 42 33" stroke="#78350f" stroke-width="2.3" stroke-linecap="round" />
+          <line x1="29" y1="18" x2="33" y2="29" stroke="#ef4444" stroke-width="2.4" />
+          <circle cx="31" cy="24" r="1.6" fill="#facc15" />
+        </g>
+
+        <!-- 3. Öncü Geyik (Kırmızı Burunlu Rudolph) -->
+        <g transform="translate(298, 21)">
+          <ellipse cx="22" cy="24" rx="14.5" ry="7.8" fill="#b45309" />
+          <path d="M 31 21 L 37 11 L 42 13 L 36 24 Z" fill="#b45309" />
+          <ellipse cx="41" cy="11" rx="6.8" ry="4.6" fill="#d97706" />
+          <path d="M 38 7 L 35 0 M 36 3 L 32 2 M 41 7 L 42 0 M 41 3 L 45 2" stroke="#fef08a" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M 12 29 L 4 37 M 16 30 L 12 40 M 29 29 L 38 36 M 32 28 L 43 31" stroke="#92400e" stroke-width="2.4" stroke-linecap="round" />
+          <line x1="29" y1="18" x2="33" y2="29" stroke="#ef4444" stroke-width="2.5" />
+          <circle cx="31" cy="24" r="1.8" fill="#facc15" />
+          <!-- Parlayan Kırmızı Burun -->
+          <circle class="rudolph-nose" cx="48" cy="11" r="4" fill="#ff2a2a" />
+        </g>
+      </svg>
+    </div>
+  </div>
+
   <canvas id="confettiCanvas"></canvas>
 
   <div id="winnerSpotlight">
@@ -1017,6 +1212,46 @@
         requestAnimationFrame(drawSnow);
       }
       requestAnimationFrame(drawSnow);
+    })();
+
+    /* Belirli Aralıklarla Geyikleri ile Uçan Noel Baba Animasyonu */
+    (function initSantaFlightController() {
+      const rig = document.getElementById('santaSleighRig');
+      if (!rig) return;
+
+      let nextFlightTimer = null;
+      let flyLeftToRight = true;
+
+      function launchSantaFlight() {
+        if (!document.body.classList.contains('festive-theme')) {
+          scheduleNextFlight(5000);
+          return;
+        }
+
+        rig.classList.remove('fly-ltr', 'fly-rtl');
+        // Dikey konum her geçişte üst ve alt gökyüzü arasında hafifçe değişir
+        const topPercent = 7 + Math.floor(Math.random() * 14);
+        rig.style.top = `${topPercent}%`;
+        void rig.offsetWidth;
+
+        rig.classList.add(flyLeftToRight ? 'fly-ltr' : 'fly-rtl');
+        flyLeftToRight = !flyLeftToRight;
+      }
+
+      function scheduleNextFlight(delayMs) {
+        clearTimeout(nextFlightTimer);
+        nextFlightTimer = setTimeout(launchSantaFlight, delayMs);
+      }
+
+      rig.addEventListener('animationend', () => {
+        rig.classList.remove('fly-ltr', 'fly-rtl');
+        // Bir geçiş bittikten 12-16 saniye sonra tekrar uçarak geçer
+        const intervalMs = 12000 + Math.floor(Math.random() * 4000);
+        scheduleNextFlight(intervalMs);
+      });
+
+      // Sayfa açıldıktan 2.2 saniye sonra ilk uçuş başlar
+      scheduleNextFlight(2200);
     })();
 
     function loadRememberedCredentials() {
