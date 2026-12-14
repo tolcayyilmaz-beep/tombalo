@@ -874,7 +874,7 @@
         <div class="create-room-controls">
           <div class="mode-switch" role="group" aria-label="Oda Modu">
             <button type="button" id="modeManualBtn" class="mode-opt active">Manuel</button>
-            <button type="button" id="modeAutoBtn" class="mode-opt">Otomatik (5sn)</button>
+            <button type="button" id="modeAutoBtn" class="mode-opt">Otomatik (3sn)</button>
           </div>
           <button id="createRoomBtn" class="btn-green">Yeni Oda Kur</button>
         </div>
@@ -1219,7 +1219,7 @@
       const remaining = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
       timerPill.classList.add('show');
       timerPill.textContent = `${remaining}s`;
-      timerPill.classList.toggle('urgent', remaining <= (state.mode === 'auto' ? 2 : 5));
+      timerPill.classList.toggle('urgent', remaining <= (state.mode === 'auto' ? 1 : 5));
     }
 
     if (countdownInterval) clearInterval(countdownInterval);
@@ -1251,7 +1251,7 @@
 
         const modeTag = document.createElement('span');
         modeTag.className = 'mode-tag';
-        modeTag.textContent = r.mode === 'auto' ? 'Otomatik (5sn)' : 'Manuel';
+        modeTag.textContent = r.mode === 'auto' ? 'Otomatik (3sn)' : 'Manuel';
         title.appendChild(modeTag);
 
         const sub = document.createElement('div');
@@ -1695,10 +1695,14 @@
         if (p.oneAway) chipCls += ' one-away';
         chip.className = chipCls;
 
+        const rem = typeof p.remainingCount === 'number'
+          ? p.remainingCount
+          : Math.max(0, BOARD_SIZE - (p.markedCount || 0));
+
         if (!state.started && p.ready) {
-          chip.textContent = `${p.username} ✓`;
+          chip.textContent = `${p.username}(${rem}/${BOARD_SIZE}) ✓`;
         } else {
-          chip.textContent = p.username;
+          chip.textContent = `${p.username}(${rem}/${BOARD_SIZE})`;
         }
 
         if (state.started && p.oneAway) {
@@ -1738,7 +1742,7 @@
             turnBanner.textContent = `${modeLabel} • Hazır: ${state.readyCount}/${state.players.length}`;
           }
         } else if (state.mode === 'auto') {
-          turnBanner.textContent = 'Otomatik Çekiliş • Her 5 saniyede yeni rakam';
+          turnBanner.textContent = 'Otomatik Çekiliş • Her 3 saniyede yeni rakam';
         } else {
           if (isMyTurn) turnBanner.classList.add('my-turn');
           turnBanner.textContent = isMyTurn
