@@ -57,6 +57,25 @@
       align-items: center;
       gap: 6px;
     }
+    .online-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: #052e16;
+      border: 1px solid #22c55e;
+      color: #86efac;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .online-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      display: inline-block;
+    }
     .user-pill {
       font-size: 11px;
       font-weight: 700;
@@ -68,6 +87,14 @@
       display: none;
     }
     .user-pill.show { display: inline-block; }
+    .top-back-btn {
+      min-height: 28px;
+      padding: 3px 9px;
+      font-size: 11px;
+      border-radius: 7px;
+      display: none;
+    }
+    .top-back-btn.show { display: inline-block; }
 
     .panel-card {
       margin: auto 0;
@@ -254,6 +281,12 @@
       border-color: #4ade80;
       color: #dcfce7;
     }
+    .start-mini-btn {
+      min-height: 32px;
+      padding: 4px 12px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
     .timer-pill {
       font-size: 12px;
       font-weight: 900;
@@ -283,12 +316,12 @@
     .players-strip::-webkit-scrollbar { display: none; }
     .player-chip {
       flex-shrink: 0;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       background: #0f172a;
       border: 1px solid #475569;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -306,10 +339,6 @@
     .player-chip.one-away {
       border-color: #facc15;
       box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
-    }
-    .player-chip.offline {
-      opacity: 0.55;
-      border-style: dashed;
     }
     .one-away-tag {
       background: #facc15;
@@ -606,7 +635,12 @@
     <div class="top-bar">
       <div class="brand-title">TOMBALO</div>
       <div class="top-right">
+        <div id="onlinePill" class="online-pill">
+          <span class="online-dot"></span>
+          <span>Online: <span id="onlineCountText">0</span></span>
+        </div>
         <div id="userPill" class="user-pill"></div>
+        <button id="roomHomeBtn" class="btn-slate top-back-btn">Ana Ekran</button>
       </div>
     </div>
 
@@ -615,7 +649,7 @@
       <h2>Giriş Yap</h2>
       <p class="panel-sub">Kullanıcı adı ve şifrenle giriş yap veya yeni hesap oluştur.</p>
       <div class="stack-fields">
-        <input id="loginUsername" type="text" placeholder="Kullanıcı adı" maxlength="24" autocomplete="username" />
+        <input id="loginUsername" type="text" placeholder="Kullanıcı adı" maxlength="8" autocomplete="username" />
         <input id="loginPassword" type="password" placeholder="Şifre" maxlength="48" autocomplete="current-password" />
       </div>
       <div class="btn-row">
@@ -628,9 +662,9 @@
     <!-- 2. Ekran: Kayıt Ol Ekranı -->
     <div class="panel-card" id="registerCard">
       <h2>Yeni Hesap Oluştur</h2>
-      <p class="panel-sub">Kullanıcı adı müsaitliği kontrol edilir; kayıt tarih ve saatin veritabanına kaydedilir.</p>
+      <p class="panel-sub">Kullanıcı adı 2–8 karakter olmalıdır; kayıt tarih ve saatin veritabanına kaydedilir.</p>
       <div class="stack-fields">
-        <input id="regUsername" type="text" placeholder="Kullanıcı adı (en az 2 karakter)" maxlength="24" autocomplete="username" />
+        <input id="regUsername" type="text" placeholder="Kullanıcı adı (2-8 karakter)" maxlength="8" autocomplete="username" />
         <p id="usernameCheckText" class="status-note"></p>
         <div class="two-col-fields">
           <input id="regFirstName" type="text" placeholder="Adı" maxlength="40" autocomplete="given-name" />
@@ -667,6 +701,7 @@
         <div class="status-row">
           <div class="turn-banner" id="turnBanner">Kartını seç ve Hazırım butonuna bas...</div>
           <div class="timer-pill" id="timerPill">20s</div>
+          <button id="startGameBtn" class="btn-green start-mini-btn" style="display:none;">Başlat</button>
         </div>
         <div class="players-strip" id="playersList"></div>
       </div>
@@ -675,7 +710,7 @@
         <div class="end-label" id="endWinnerText">Oyun Bitti!</div>
         <div class="end-actions">
           <button id="restartGameBtn" class="btn-green end-btn">Tekrar Başlat</button>
-          <button id="homeMenuBtn" class="btn-slate end-btn">Ana Menü</button>
+          <button id="homeMenuBtn" class="btn-slate end-btn">Ana Ekran</button>
         </div>
       </div>
 
@@ -980,7 +1015,9 @@
       document.getElementById('confettiCanvas').classList.remove('show');
       document.getElementById('endGameBar').classList.remove('show');
       document.getElementById('timerPill').classList.remove('show', 'urgent');
+      document.getElementById('startGameBtn').style.display = 'none';
       document.getElementById('gameScreen').classList.remove('active');
+      document.getElementById('roomHomeBtn').classList.remove('show');
 
       document.getElementById('loginCard').classList.remove('active');
       document.getElementById('registerCard').classList.remove('active');
@@ -989,7 +1026,7 @@
       const userPill = document.getElementById('userPill');
       if (authUser) {
         userPill.classList.add('show');
-        userPill.textContent = `${authUser.displayName} • ${authUser.wins} Galibiyet`;
+        userPill.textContent = `${authUser.username} • ${authUser.wins} Galibiyet`;
       } else {
         userPill.classList.remove('show');
       }
@@ -1009,7 +1046,7 @@
       registerErrorText.textContent = '';
       usernameCheckText.textContent = '';
       if (loginUsernameInput.value.trim() && !regUsernameInput.value.trim()) {
-        regUsernameInput.value = loginUsernameInput.value.trim();
+        regUsernameInput.value = loginUsernameInput.value.trim().slice(0, 8);
         triggerUsernameCheck();
       }
       showAuthPanel('registerCard');
@@ -1032,6 +1069,11 @@
       }
       if (val.length < 2) {
         usernameCheckText.textContent = 'Kullanıcı adı en az 2 karakter olmalı.';
+        usernameCheckText.className = 'status-note err';
+        return;
+      }
+      if (val.length > 8) {
+        usernameCheckText.textContent = 'Kullanıcı adı en fazla 8 karakter olabilir.';
         usernameCheckText.className = 'status-note err';
         return;
       }
@@ -1073,7 +1115,7 @@
 
     document.getElementById('randomBoardBtn').onclick = () => {
       ensureAudio();
-      if (state && state.started) return;
+      if ((state && state.started) || myReady) return;
       const pool = Array.from({ length: 50 }, (_, i) => i + 1);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -1088,12 +1130,19 @@
 
     document.getElementById('readyBtn').onclick = () => {
       ensureAudio();
-      if (state && state.started) return;
+      if ((state && state.started) || myReady) return;
       const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
       if (!hasFullBoard) return;
       myReady = true;
-      renderBoard();
+      document.getElementById('randomBoardBtn').style.display = 'none';
+      document.getElementById('readyBtn').disabled = true;
+      document.getElementById('readyBtn').textContent = 'Hazır ✓';
       socket.emit('set_ready');
+    };
+
+    document.getElementById('startGameBtn').onclick = () => {
+      ensureAudio();
+      socket.emit('start_game');
     };
 
     document.getElementById('restartGameBtn').onclick = () => {
@@ -1106,10 +1155,18 @@
       socket.emit('restart_game');
     };
 
-    document.getElementById('homeMenuBtn').onclick = () => {
+    function leaveToLobby() {
       socket.emit('leave_room');
       showAuthPanel('lobbyCard');
-    };
+    }
+
+    document.getElementById('homeMenuBtn').onclick = leaveToLobby;
+    document.getElementById('roomHomeBtn').onclick = leaveToLobby;
+
+    socket.on('online_count', ({ count }) => {
+      const el = document.getElementById('onlineCountText');
+      if (el) el.textContent = Number.isFinite(count) ? count : 0;
+    });
 
     socket.on('rooms_list', (list) => {
       availableRooms = Array.isArray(list) ? list : [];
@@ -1134,11 +1191,14 @@
       registerErrorText.textContent = msg;
     });
 
-    function onAuthenticated(user, roomsList) {
+    function onAuthenticated(user, roomsList, onlineCount) {
       authUser = user;
       myPlayerKey = `u_${user.id}`;
       if (Array.isArray(roomsList)) {
         availableRooms = roomsList;
+      }
+      if (Number.isFinite(onlineCount)) {
+        document.getElementById('onlineCountText').textContent = onlineCount;
       }
       showAuthPanel('lobbyCard');
       if (inviteRoomCode) {
@@ -1146,12 +1206,12 @@
       }
     }
 
-    socket.on('auth_success', ({ user, rooms }) => {
-      onAuthenticated(user, rooms);
+    socket.on('auth_success', ({ user, rooms, onlineCount }) => {
+      onAuthenticated(user, rooms, onlineCount);
     });
 
-    socket.on('register_success', ({ user, rooms }) => {
-      onAuthenticated(user, rooms);
+    socket.on('register_success', ({ user, rooms, onlineCount }) => {
+      onAuthenticated(user, rooms, onlineCount);
     });
 
     socket.on('session_bound', ({ roomCode, playerKey, board, ready }) => {
@@ -1164,9 +1224,12 @@
       renderPool();
     });
 
-    socket.on('returned_lobby', ({ rooms } = {}) => {
+    socket.on('returned_lobby', ({ rooms, onlineCount } = {}) => {
       if (Array.isArray(rooms)) {
         availableRooms = rooms;
+      }
+      if (Number.isFinite(onlineCount)) {
+        document.getElementById('onlineCountText').textContent = onlineCount;
       }
       showAuthPanel('lobbyCard');
     });
@@ -1223,28 +1286,44 @@
       document.getElementById('registerCard').classList.remove('active');
       document.getElementById('lobbyCard').classList.remove('active');
       document.getElementById('gameScreen').classList.add('active');
+      document.getElementById('roomHomeBtn').classList.add('show');
+
+      const startBtn = document.getElementById('startGameBtn');
+      const isHost = Boolean(myPlayerKey && state.hostId === myPlayerKey);
+      if (isHost && !state.started && !state.winner) {
+        startBtn.style.display = 'inline-block';
+        startBtn.disabled = !state.allPlayersReady;
+      } else {
+        startBtn.style.display = 'none';
+      }
 
       const randomBtn = document.getElementById('randomBoardBtn');
       const readyBtn = document.getElementById('readyBtn');
       const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
-      const isCardLocked = Boolean(state.started);
-
-      randomBtn.disabled = isCardLocked;
-      randomBtn.classList.toggle('btn-locked', isCardLocked);
-      randomBtn.textContent = isCardLocked ? 'Kilitli' : 'Rastgele Doldur';
+      const isCardLocked = Boolean(state.started) || myReady;
 
       if (isCardLocked) {
-        readyBtn.disabled = true;
-        readyBtn.classList.add('btn-locked');
-        readyBtn.textContent = 'Oyunda';
-      } else if (myReady) {
-        readyBtn.disabled = true;
-        readyBtn.classList.remove('btn-locked');
-        readyBtn.textContent = 'Hazır ✓';
+        randomBtn.style.display = 'none';
       } else {
-        readyBtn.disabled = !hasFullBoard;
-        readyBtn.classList.remove('btn-locked');
-        readyBtn.textContent = 'Hazırım';
+        randomBtn.style.display = 'inline-block';
+        randomBtn.disabled = false;
+        randomBtn.classList.remove('btn-locked');
+        randomBtn.textContent = 'Rastgele Doldur';
+      }
+
+      if (state.started) {
+        readyBtn.style.display = 'none';
+      } else {
+        readyBtn.style.display = 'inline-block';
+        if (myReady) {
+          readyBtn.disabled = true;
+          readyBtn.classList.remove('btn-locked');
+          readyBtn.textContent = 'Hazır ✓';
+        } else {
+          readyBtn.disabled = !hasFullBoard;
+          readyBtn.classList.remove('btn-locked');
+          readyBtn.textContent = 'Hazırım';
+        }
       }
 
       const playersList = document.getElementById('playersList');
@@ -1255,19 +1334,15 @@
         if (!state.started && p.ready) chipCls += ' ready-chip';
         if (p.id === state.currentTurnId) chipCls += ' active';
         if (p.oneAway) chipCls += ' one-away';
-        if (p.connected === false) chipCls += ' offline';
         chip.className = chipCls;
 
-        let status = '';
-        if (state.started) {
-          status = `${p.markedCount}/25`;
+        if (!state.started && p.ready) {
+          chip.textContent = `${p.username} ✓`;
         } else {
-          status = p.ready ? 'Hazır ✓' : (p.boardReady ? 'Kart Seçti' : 'Kart Bekleniyor');
+          chip.textContent = p.username;
         }
-        const connLabel = p.connected === false ? ' (Kopuk)' : '';
-        chip.textContent = `${p.name} (${status})${connLabel}`;
 
-        if (p.oneAway) {
+        if (state.started && p.oneAway) {
           const badge = document.createElement('span');
           badge.className = 'one-away-tag';
           badge.textContent = '1 KALA!';
@@ -1295,7 +1370,13 @@
       } else {
         endGameBar.classList.remove('show');
         if (!state.started) {
-          turnBanner.textContent = `Odada ${state.players.length}/8 oyuncu • Hazır: ${state.readyCount}/${state.players.length}`;
+          if (state.allPlayersReady) {
+            turnBanner.textContent = isHost
+              ? 'Tüm oyuncular hazır — Başlat tuşuna bas!'
+              : 'Tüm oyuncular hazır — Yönetici başlatıyor...';
+          } else {
+            turnBanner.textContent = `Odada ${state.players.length}/8 oyuncu • Hazır: ${state.readyCount}/${state.players.length}`;
+          }
         } else {
           if (isMyTurn) turnBanner.classList.add('my-turn');
           turnBanner.textContent = isMyTurn
