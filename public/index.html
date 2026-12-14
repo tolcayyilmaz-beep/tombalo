@@ -68,25 +68,6 @@
       display: none;
     }
     .user-pill.show { display: inline-block; }
-    .room-pill {
-      font-size: 12px;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: #0f172a;
-      border: 1px solid #38bdf8;
-      color: #e0f2fe;
-      display: none;
-      cursor: pointer;
-      user-select: none;
-      transition: transform 0.12s ease, background 0.15s ease;
-    }
-    .room-pill:active { transform: scale(0.97); }
-    .room-pill.copied {
-      background: #14532d;
-      border-color: #4ade80;
-      color: #dcfce7;
-    }
 
     .panel-card {
       margin: auto 0;
@@ -455,25 +436,7 @@
       display: flex;
       align-items: center;
       gap: 5px;
-    }
-    .lock-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      color: #cbd5e1;
-    }
-    .lock-pill.locked {
-      background: #422006;
-      border-color: #f59e0b;
-      color: #fde68a;
-    }
-    .lock-pill.ready {
-      background: #14532d;
-      border-color: #4ade80;
-      color: #dcfce7;
+      margin-left: auto;
     }
     .mini-action-btn {
       min-height: 28px;
@@ -644,9 +607,6 @@
       <div class="brand-title">TOMBALO</div>
       <div class="top-right">
         <div id="userPill" class="user-pill"></div>
-        <div id="roomPill" class="room-pill" title="Davet linkini kopyalamak için tıkla">
-          Oda: <span id="roomCodeDisplay"></span> • Davet Linki
-        </div>
       </div>
     </div>
 
@@ -731,11 +691,9 @@
       <div class="board-card">
         <div class="board-toolbar">
           <span class="board-title">
-            5x5 KARTIN (<span id="markedCountText">0</span>/25)
             <span id="oneAwayBadge" class="one-away-banner-pill">TOMBALO'YA 1 KALA!</span>
           </span>
           <div class="board-actions">
-            <span id="cardLockBadge" class="lock-pill">Kart Seç</span>
             <button id="randomBoardBtn" class="btn-slate mini-action-btn">Rastgele Doldur</button>
             <button id="readyBtn" class="btn-green mini-action-btn" disabled>Hazırım</button>
           </div>
@@ -780,13 +738,6 @@
     const usernameCheckText = document.getElementById('usernameCheckText');
     const registerErrorText = document.getElementById('registerErrorText');
     const lobbyErrorText = document.getElementById('lobbyErrorText');
-
-    function getInviteLink(roomCode) {
-      const origin = window.location.origin && window.location.origin !== 'null'
-        ? window.location.origin
-        : 'https://tombalo.up.railway.app';
-      return `${origin}/?room=${encodeURIComponent(roomCode)}`;
-    }
 
     let audioCtx = null;
     function ensureAudio() {
@@ -1030,7 +981,6 @@
       document.getElementById('endGameBar').classList.remove('show');
       document.getElementById('timerPill').classList.remove('show', 'urgent');
       document.getElementById('gameScreen').classList.remove('active');
-      document.getElementById('roomPill').style.display = 'none';
 
       document.getElementById('loginCard').classList.remove('active');
       document.getElementById('registerCard').classList.remove('active');
@@ -1119,31 +1069,6 @@
       ensureAudio();
       lobbyErrorText.textContent = '';
       socket.emit('create_room');
-    };
-
-    document.getElementById('roomPill').onclick = async () => {
-      const code = state?.roomCode;
-      if (!code) return;
-      const inviteUrl = getInviteLink(code);
-      const pill = document.getElementById('roomPill');
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(inviteUrl);
-        } else {
-          const temp = document.createElement('textarea');
-          temp.value = inviteUrl;
-          document.body.appendChild(temp);
-          temp.select();
-          document.execCommand('copy');
-          document.body.removeChild(temp);
-        }
-        pill.classList.add('copied');
-        pill.textContent = `Link Kopyalandı (${code})`;
-        setTimeout(() => {
-          pill.classList.remove('copied');
-          pill.innerHTML = `Oda: <span id="roomCodeDisplay">${code}</span> • Davet Linki`;
-        }, 1600);
-      } catch (_) {}
     };
 
     document.getElementById('randomBoardBtn').onclick = () => {
@@ -1299,15 +1224,8 @@
       document.getElementById('lobbyCard').classList.remove('active');
       document.getElementById('gameScreen').classList.add('active');
 
-      const roomPill = document.getElementById('roomPill');
-      roomPill.style.display = 'inline-block';
-      if (!roomPill.classList.contains('copied')) {
-        roomPill.innerHTML = `Oda: <span id="roomCodeDisplay">${state.roomCode}</span> • Davet Linki`;
-      }
-
       const randomBtn = document.getElementById('randomBoardBtn');
       const readyBtn = document.getElementById('readyBtn');
-      const lockBadge = document.getElementById('cardLockBadge');
       const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
       const isCardLocked = Boolean(state.started);
 
@@ -1319,20 +1237,14 @@
         readyBtn.disabled = true;
         readyBtn.classList.add('btn-locked');
         readyBtn.textContent = 'Oyunda';
-        lockBadge.textContent = 'Kart Kilitli';
-        lockBadge.className = 'lock-pill locked';
       } else if (myReady) {
         readyBtn.disabled = true;
         readyBtn.classList.remove('btn-locked');
         readyBtn.textContent = 'Hazır ✓';
-        lockBadge.textContent = 'Hazırım';
-        lockBadge.className = 'lock-pill ready';
       } else {
         readyBtn.disabled = !hasFullBoard;
         readyBtn.classList.remove('btn-locked');
         readyBtn.textContent = 'Hazırım';
-        lockBadge.textContent = hasFullBoard ? 'Kart Seçildi' : 'Kart Seç';
-        lockBadge.className = 'lock-pill';
       }
 
       const playersList = document.getElementById('playersList');
@@ -1445,7 +1357,6 @@
         boardGrid.appendChild(cell);
       });
 
-      document.getElementById('markedCountText').textContent = marked;
       document.getElementById('oneAwayBadge').classList.toggle('show', marked === 24 && !state?.winner);
     }
 
