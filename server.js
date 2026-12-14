@@ -116,6 +116,9 @@ async function checkUsernameAvailable(rawUsername) {
   if (!username || username.length < 2) {
     return { available: false, reason: 'Kullanıcı adı en az 2 karakter olmalı.' };
   }
+  if (username.length > 8) {
+    return { available: false, reason: 'Kullanıcı adı en fazla 8 karakter olabilir.' };
+  }
   const res = await pool.query(
     'SELECT 1 FROM tombalo_users WHERE username = $1 LIMIT 1',
     [username]
@@ -181,6 +184,9 @@ async function registerUser({ username: rawUsername, firstName: rawFirst, lastNa
 
   if (!username || username.length < 2) {
     return { ok: false, error: 'Kullanıcı adı en az 2 karakter olmalı.' };
+  }
+  if (username.length > 8) {
+    return { ok: false, error: 'Kullanıcı adı en fazla 8 karakter olabilir.' };
   }
   if (!firstName) {
     return { ok: false, error: 'Lütfen adını gir.' };
@@ -257,13 +263,27 @@ function generateRoomCode() {
   return rooms.has(code) ? generateRoomCode() : code;
 }
 
+function getOnlinePlayersCount() {
+  const activeUserIds = new Set();
+  for (const [, s] of io.sockets.sockets) {
+    if (s.data && s.data.authUser && s.data.authUser.id) {
+      activeUserIds.add(s.data.authUser.id);
+    }
+  }
+  return activeUserIds.size;
+}
+
+function broadcastOnlineCount() {
+  io.emit('online_count', { count: getOnlinePlayersCount() });
+}
+
 function getRoomsSummary() {
   const list = [];
   for (const room of rooms.values()) {
     const hostPlayer = room.players.find((p) => p.id === room.hostId) || room.players[0];
     list.push({
       roomCode: room.code,
-      hostName: hostPlayer ? hostPlayer.name : 'Oda',
+      hostName: hostPlayer ? hostPlayer.username : 'Oda',
       playerCount: room.players.length,
       maxPlayers: 8,
       started: Boolean(room.started),
@@ -296,7 +316,7 @@ function declareWinner(roomCode, player) {
   const room = rooms.get(roomCode);
   if (!room || room.winner || !player) return;
   clearRoomTurnTimer(room);
-  room.winner = { id: player.id, name: player.name };
+  room.winner = { id: player.id, name: player.username };
   if (player.dbUserId) {
     incrementUserWin(player.dbUserId);
   }
@@ -362,35 +382,10 @@ function scheduleTurnTimer(roomCode) {
     const currentPlayer = currentRoom.players[currentRoom.turnIndex];
     const randomNum = pickRandomAvailableNumber(currentRoom.pickedNumbers);
     if (randomNum !== null) {
-      const label = currentPlayer ? `${currentPlayer.name} (Süre Doldu)` : 'Sistem';
+      const label = currentPlayer ? `${currentPlayer.username} (Süre Doldu)` : 'Sistem';
       applyPickedNumber(roomCode, randomNum, label, true);
     }
   }, TURN_DURATION_SECONDS * 1000);
-}
-
-function startRoomMatchIfAllReady(roomCode) {
-  const room = rooms.get(roomCode);
-  if (!room || room.started || room.winner) return false;
-
-  if (room.players.length < 2 || room.players.length > 8) return false;
-
-  const allReadyAndBoarded = room.players.every(
-    (p) => Array.isArray(p.board) && p.board.length === 25 && Boolean(p.ready)
-  );
-  if (!allReadyAndBoarded) return false;
-
-  room.started = true;
-  room.winner = null;
-  room.pickedNumbers = [];
-  room.turnIndex = Math.floor(Math.random() * room.players.length);
-
-  room.players.forEach((p) => {
-    p.markedCount = 0;
-  });
-
-  scheduleTurnTimer(roomCode);
-  broadcastLobbyRooms();
-  return true;
 }
 
 function broadcastRoomState(roomCode) {
@@ -399,6 +394,10 @@ function broadcastRoomState(roomCode) {
 
   const activePlayer = room.players[room.turnIndex] || null;
   const readyCount = room.players.filter((p) => p.ready).length;
+  const allPlayersReady =
+    room.players.length >= 2 &&
+    room.players.length <= 8 &&
+    room.players.every((p) => Array.isArray(p.board) && p.board.length === 25 && Boolean(p.ready));
 
   io.to(roomCode).emit('room_state', {
     gameName: 'Tombalo',
@@ -409,14 +408,16 @@ function broadcastRoomState(roomCode) {
     round: room.round,
     readyCount,
     totalPlayers: room.players.length,
+    allPlayersReady,
     turnSecondsTotal: TURN_DURATION_SECONDS,
     turnDeadline: room.started && !room.winner ? room.turnDeadline : null,
     currentTurnId: activePlayer ? activePlayer.id : null,
-    currentTurnName: activePlayer ? activePlayer.name : null,
+    currentTurnName: activePlayer ? activePlayer.username : null,
     pickedNumbers: room.pickedNumbers,
     players: room.players.map((p) => ({
       id: p.id,
-      name: p.name,
+      username: p.username,
+      isHost: p.id === room.hostId,
       connected: p.connected !== false,
       boardReady: Array.isArray(p.board) && p.board.length === 25,
       ready: Boolean(p.ready),
@@ -479,9 +480,11 @@ function removePlayerExplicitly(socket) {
 
 io.on('connection', (socket) => {
   socket.emit('rooms_list', getRoomsSummary());
+  socket.emit('online_count', { count: getOnlinePlayersCount() });
 
   socket.on('get_rooms', () => {
     socket.emit('rooms_list', getRoomsSummary());
+    socket.emit('online_count', { count: getOnlinePlayersCount() });
   });
 
   socket.on('check_username', async ({ username }) => {
@@ -509,9 +512,12 @@ io.on('connection', (socket) => {
       socket.data.authUser = result.user;
       socket.data.playerKey = playerKey;
 
+      broadcastOnlineCount();
+
       socket.emit('auth_success', {
         user: result.user,
-        rooms: getRoomsSummary()
+        rooms: getRoomsSummary(),
+        onlineCount: getOnlinePlayersCount()
       });
     } catch (err) {
       console.error('Giriş hatası:', err.message);
@@ -531,9 +537,12 @@ io.on('connection', (socket) => {
       socket.data.authUser = result.user;
       socket.data.playerKey = playerKey;
 
+      broadcastOnlineCount();
+
       socket.emit('register_success', {
         user: result.user,
-        rooms: getRoomsSummary()
+        rooms: getRoomsSummary(),
+        onlineCount: getOnlinePlayersCount()
       });
     } catch (err) {
       console.error('Kayıt hatası:', err.message);
@@ -567,6 +576,7 @@ io.on('connection', (socket) => {
           id: playerKey,
           dbUserId: authUser.id,
           socketId: socket.id,
+          username: authUser.username,
           name: authUser.displayName,
           connected: true,
           disconnectTimer: null,
@@ -619,6 +629,7 @@ io.on('connection', (socket) => {
       }
       existing.socketId = socket.id;
       existing.connected = true;
+      existing.username = authUser.username;
       existing.name = authUser.displayName;
       existing.markedCount = computeMarkedCount(existing.board, room.pickedNumbers);
 
@@ -649,6 +660,7 @@ io.on('connection', (socket) => {
       id: playerKey,
       dbUserId: authUser.id,
       socketId: socket.id,
+      username: authUser.username,
       name: authUser.displayName,
       connected: true,
       disconnectTimer: null,
@@ -682,6 +694,15 @@ io.on('connection', (socket) => {
       return;
     }
 
+    const playerKey = `u_${authUser.id}`;
+    const player = room.players.find((p) => p.id === playerKey);
+    if (!player) return;
+
+    if (player.ready) {
+      socket.emit('error_msg', 'Hazırım dedikten sonra kart değiştirilemez.');
+      return;
+    }
+
     if (!Array.isArray(numbers) || numbers.length !== 25) {
       socket.emit('error_msg', '5x5 kart için 25 rakam gerekli.');
       return;
@@ -697,12 +718,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const playerKey = `u_${authUser.id}`;
-    const player = room.players.find((p) => p.id === playerKey);
-    if (!player) return;
-
     player.board = numbers;
-    player.ready = false;
     player.markedCount = computeMarkedCount(numbers, room.pickedNumbers);
 
     broadcastRoomState(code);
@@ -724,9 +740,46 @@ io.on('connection', (socket) => {
     }
 
     player.ready = true;
-
-    startRoomMatchIfAllReady(code);
     broadcastRoomState(code);
+  });
+
+  socket.on('start_game', () => {
+    const authUser = socket.data.authUser;
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!authUser || !room || room.started || room.winner) return;
+
+    const playerKey = `u_${authUser.id}`;
+    if (room.hostId !== playerKey) {
+      socket.emit('error_msg', 'Oyunu yalnızca oda yöneticisi başlatabilir.');
+      return;
+    }
+
+    if (room.players.length < 2 || room.players.length > 8) {
+      socket.emit('error_msg', 'Oyunu başlatmak için odada en az 2 oyuncu olmalı.');
+      return;
+    }
+
+    const allReady = room.players.every(
+      (p) => Array.isArray(p.board) && p.board.length === 25 && Boolean(p.ready)
+    );
+    if (!allReady) {
+      socket.emit('error_msg', 'Tüm oyuncular kartını seçip Hazırım butonuna basmalı.');
+      return;
+    }
+
+    room.started = true;
+    room.winner = null;
+    room.pickedNumbers = [];
+    room.turnIndex = Math.floor(Math.random() * room.players.length);
+
+    room.players.forEach((p) => {
+      p.markedCount = 0;
+    });
+
+    scheduleTurnTimer(code);
+    broadcastRoomState(code);
+    broadcastLobbyRooms();
   });
 
   socket.on('restart_game', () => {
@@ -753,7 +806,10 @@ io.on('connection', (socket) => {
 
   socket.on('leave_room', () => {
     removePlayerExplicitly(socket);
-    socket.emit('returned_lobby', { rooms: getRoomsSummary() });
+    socket.emit('returned_lobby', {
+      rooms: getRoomsSummary(),
+      onlineCount: getOnlinePlayersCount()
+    });
   });
 
   socket.on('pick_number', ({ number }) => {
@@ -776,10 +832,12 @@ io.on('connection', (socket) => {
       return;
     }
 
-    applyPickedNumber(code, num, currentPlayer.name, false);
+    applyPickedNumber(code, num, currentPlayer.username, false);
   });
 
   socket.on('disconnect', () => {
+    broadcastOnlineCount();
+
     const code = socket.data.roomCode;
     const playerKey = socket.data.playerKey;
     if (!code || !playerKey) return;
