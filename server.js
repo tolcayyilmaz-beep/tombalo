@@ -10,8 +10,11 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
-const TURN_DURATION_SECONDS = 20;
+const MANUAL_TURN_SECONDS = 20;
+const AUTO_DRAW_SECONDS = 5;
 const RECONNECT_GRACE_MS = 120000;
+const POOL_MAX_NUMBER = 80;
+const BOARD_SIZE = 24;
 
 const pool = process.env.DATABASE_URL
   ? new Pool({
@@ -143,7 +146,7 @@ async function loginUser(rawUsername, rawPassword) {
   }
 
   const existing = await pool.query(
-    'SELECT id, username, first_name, last_name, display_name, password_hash, wins, created_at FROM tombalo_users WHERE username = $1',
+    'SELECT id, username, first_name, last_name, display_name, password_hash, created_at FROM tombalo_users WHERE username = $1',
     [username]
   );
 
@@ -164,7 +167,6 @@ async function loginUser(rawUsername, rawPassword) {
       firstName: row.first_name || row.display_name,
       lastName: row.last_name || '',
       displayName: row.display_name,
-      wins: row.wins,
       createdAt: row.created_at
     }
   };
@@ -213,7 +215,7 @@ async function registerUser({ username: rawUsername, firstName: rawFirst, lastNa
     const inserted = await pool.query(
       `INSERT INTO tombalo_users (username, first_name, last_name, display_name, password_hash, wins, created_at)
        VALUES ($1, $2, $3, $4, $5, 0, CURRENT_TIMESTAMP)
-       RETURNING id, username, first_name, last_name, display_name, wins, created_at`,
+       RETURNING id, username, first_name, last_name, display_name, created_at`,
       [username, firstName, lastName, displayName, passwordHash]
     );
 
@@ -226,7 +228,6 @@ async function registerUser({ username: rawUsername, firstName: rawFirst, lastNa
         firstName: row.first_name,
         lastName: row.last_name,
         displayName: row.display_name,
-        wins: row.wins,
         createdAt: row.created_at
       }
     };
@@ -235,18 +236,6 @@ async function registerUser({ username: rawUsername, firstName: rawFirst, lastNa
       return { ok: false, error: 'Bu kullanıcı adı zaten kullanılıyor.' };
     }
     throw err;
-  }
-}
-
-async function incrementUserWin(userId) {
-  if (!userId || !pool) return;
-  try {
-    await pool.query(
-      'UPDATE tombalo_users SET wins = wins + 1 WHERE id = $1',
-      [userId]
-    );
-  } catch (err) {
-    console.error('Galibiyet güncellenemedi:', err.message);
   }
 }
 
@@ -284,6 +273,7 @@ function getRoomsSummary() {
     list.push({
       roomCode: room.code,
       hostName: hostPlayer ? hostPlayer.username : 'Oda',
+      mode: room.mode || 'manual',
       playerCount: room.players.length,
       maxPlayers: 8,
       started: Boolean(room.started),
@@ -297,29 +287,39 @@ function broadcastLobbyRooms() {
   io.emit('rooms_list', getRoomsSummary());
 }
 
-function clearRoomTurnTimer(room) {
-  if (room && room.turnTimer) {
+function clearRoomTimers(room) {
+  if (!room) return;
+  if (room.turnTimer) {
     clearTimeout(room.turnTimer);
     room.turnTimer = null;
   }
-  if (room) {
-    room.turnDeadline = null;
+  if (room.autoTimer) {
+    clearTimeout(room.autoTimer);
+    room.autoTimer = null;
   }
+  room.turnDeadline = null;
 }
 
 function computeMarkedCount(board, pickedNumbers) {
-  if (!Array.isArray(board) || board.length !== 25) return 0;
+  if (!Array.isArray(board) || board.length !== BOARD_SIZE) return 0;
   return board.filter((n) => pickedNumbers.includes(n)).length;
 }
 
 function declareWinner(roomCode, player) {
   const room = rooms.get(roomCode);
   if (!room || room.winner || !player) return;
-  clearRoomTurnTimer(room);
+  clearRoomTimers(room);
   room.winner = { id: player.id, name: player.username };
-  if (player.dbUserId) {
-    incrementUserWin(player.dbUserId);
+}
+
+function pickRandomAvailableNumber(pickedNumbers) {
+  const pickedSet = new Set(pickedNumbers);
+  const available = [];
+  for (let n = 1; n <= POOL_MAX_NUMBER; n++) {
+    if (!pickedSet.has(n)) available.push(n);
   }
+  if (available.length === 0) return null;
+  return available[Math.floor(Math.random() * available.length)];
 }
 
 function applyPickedNumber(roomCode, number, pickedByName, isAutoPick = false) {
@@ -327,10 +327,10 @@ function applyPickedNumber(roomCode, number, pickedByName, isAutoPick = false) {
   if (!room || !room.started || room.winner) return;
 
   const num = Number(number);
-  if (!Number.isInteger(num) || num < 1 || num > 50) return;
+  if (!Number.isInteger(num) || num < 1 || num > POOL_MAX_NUMBER) return;
   if (room.pickedNumbers.includes(num)) return;
 
-  clearRoomTurnTimer(room);
+  clearRoomTimers(room);
   room.pickedNumbers.push(num);
 
   io.to(roomCode).emit('number_flash', {
@@ -342,66 +342,82 @@ function applyPickedNumber(roomCode, number, pickedByName, isAutoPick = false) {
   for (const p of room.players) {
     if (Array.isArray(p.board) && p.board.includes(num)) {
       p.markedCount = computeMarkedCount(p.board, room.pickedNumbers);
-      if (p.markedCount === 25 && !room.winner) {
+      if (p.markedCount === BOARD_SIZE && !room.winner) {
         declareWinner(roomCode, p);
       }
     }
   }
 
   if (!room.winner && room.players.length > 0) {
-    room.turnIndex = (room.turnIndex + 1) % room.players.length;
-    scheduleTurnTimer(roomCode);
+    if (room.mode === 'auto') {
+      scheduleAutoDrawTimer(roomCode);
+    } else {
+      room.turnIndex = (room.turnIndex + 1) % room.players.length;
+      scheduleTurnTimer(roomCode);
+    }
   }
 
   broadcastRoomState(roomCode);
 }
 
-function pickRandomAvailableNumber(pickedNumbers) {
-  const pickedSet = new Set(pickedNumbers);
-  const available = [];
-  for (let n = 1; n <= 50; n++) {
-    if (!pickedSet.has(n)) available.push(n);
-  }
-  if (available.length === 0) return null;
-  return available[Math.floor(Math.random() * available.length)];
-}
-
 function scheduleTurnTimer(roomCode) {
   const room = rooms.get(roomCode);
-  if (!room || !room.started || room.winner || room.players.length === 0) {
-    clearRoomTurnTimer(room);
+  if (!room || !room.started || room.winner || room.players.length === 0 || room.mode === 'auto') {
+    clearRoomTimers(room);
     return;
   }
 
-  clearRoomTurnTimer(room);
-  room.turnDeadline = Date.now() + TURN_DURATION_SECONDS * 1000;
+  clearRoomTimers(room);
+  room.turnDeadline = Date.now() + MANUAL_TURN_SECONDS * 1000;
 
   room.turnTimer = setTimeout(() => {
     const currentRoom = rooms.get(roomCode);
-    if (!currentRoom || !currentRoom.started || currentRoom.winner) return;
+    if (!currentRoom || !currentRoom.started || currentRoom.winner || currentRoom.mode === 'auto') return;
     const currentPlayer = currentRoom.players[currentRoom.turnIndex];
     const randomNum = pickRandomAvailableNumber(currentRoom.pickedNumbers);
     if (randomNum !== null) {
       const label = currentPlayer ? `${currentPlayer.username} (Süre Doldu)` : 'Sistem';
       applyPickedNumber(roomCode, randomNum, label, true);
     }
-  }, TURN_DURATION_SECONDS * 1000);
+  }, MANUAL_TURN_SECONDS * 1000);
+}
+
+function scheduleAutoDrawTimer(roomCode) {
+  const room = rooms.get(roomCode);
+  if (!room || !room.started || room.winner || room.players.length === 0 || room.mode !== 'auto') {
+    clearRoomTimers(room);
+    return;
+  }
+
+  clearRoomTimers(room);
+  room.turnDeadline = Date.now() + AUTO_DRAW_SECONDS * 1000;
+
+  room.autoTimer = setTimeout(() => {
+    const currentRoom = rooms.get(roomCode);
+    if (!currentRoom || !currentRoom.started || currentRoom.winner || currentRoom.mode !== 'auto') return;
+    const randomNum = pickRandomAvailableNumber(currentRoom.pickedNumbers);
+    if (randomNum !== null) {
+      applyPickedNumber(roomCode, randomNum, 'Otomatik Çekiliş', true);
+    }
+  }, AUTO_DRAW_SECONDS * 1000);
 }
 
 function broadcastRoomState(roomCode) {
   const room = rooms.get(roomCode);
   if (!room) return;
 
-  const activePlayer = room.players[room.turnIndex] || null;
+  const isAuto = room.mode === 'auto';
+  const activePlayer = !isAuto ? (room.players[room.turnIndex] || null) : null;
   const readyCount = room.players.filter((p) => p.ready).length;
   const allPlayersReady =
     room.players.length >= 2 &&
     room.players.length <= 8 &&
-    room.players.every((p) => Array.isArray(p.board) && p.board.length === 25 && Boolean(p.ready));
+    room.players.every((p) => Array.isArray(p.board) && p.board.length === BOARD_SIZE && Boolean(p.ready));
 
   io.to(roomCode).emit('room_state', {
     gameName: 'Tombalo',
     roomCode: room.code,
+    mode: room.mode || 'manual',
     hostId: room.hostId,
     started: room.started,
     winner: room.winner,
@@ -409,7 +425,7 @@ function broadcastRoomState(roomCode) {
     readyCount,
     totalPlayers: room.players.length,
     allPlayersReady,
-    turnSecondsTotal: TURN_DURATION_SECONDS,
+    turnSecondsTotal: isAuto ? AUTO_DRAW_SECONDS : MANUAL_TURN_SECONDS,
     turnDeadline: room.started && !room.winner ? room.turnDeadline : null,
     currentTurnId: activePlayer ? activePlayer.id : null,
     currentTurnName: activePlayer ? activePlayer.username : null,
@@ -419,10 +435,10 @@ function broadcastRoomState(roomCode) {
       username: p.username,
       isHost: p.id === room.hostId,
       connected: p.connected !== false,
-      boardReady: Array.isArray(p.board) && p.board.length === 25,
+      boardReady: Array.isArray(p.board) && p.board.length === BOARD_SIZE,
       ready: Boolean(p.ready),
       markedCount: p.markedCount || 0,
-      oneAway: (p.markedCount || 0) === 24
+      oneAway: (p.markedCount || 0) === BOARD_SIZE - 1
     }))
   });
 }
@@ -431,7 +447,7 @@ function cleanupEmptyRoom(roomCode) {
   const room = rooms.get(roomCode);
   if (!room) return;
   if (room.players.length === 0) {
-    clearRoomTurnTimer(room);
+    clearRoomTimers(room);
     rooms.delete(roomCode);
     broadcastLobbyRooms();
   }
@@ -471,7 +487,11 @@ function removePlayerExplicitly(socket) {
   }
 
   if (room.started && !room.winner) {
-    scheduleTurnTimer(code);
+    if (room.mode === 'auto') {
+      scheduleAutoDrawTimer(code);
+    } else {
+      scheduleTurnTimer(code);
+    }
   }
 
   broadcastRoomState(code);
@@ -550,7 +570,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('create_room', () => {
+  socket.on('create_room', ({ mode } = {}) => {
     const authUser = socket.data.authUser;
     if (!authUser) {
       socket.emit('auth_error', 'Önce giriş yapmalısın.');
@@ -560,9 +580,11 @@ io.on('connection', (socket) => {
     removePlayerExplicitly(socket);
     const code = generateRoomCode();
     const playerKey = `u_${authUser.id}`;
+    const roomMode = mode === 'auto' ? 'auto' : 'manual';
 
     const room = {
       code,
+      mode: roomMode,
       hostId: playerKey,
       started: false,
       winner: null,
@@ -570,6 +592,7 @@ io.on('connection', (socket) => {
       turnIndex: 0,
       turnDeadline: null,
       turnTimer: null,
+      autoTimer: null,
       pickedNumbers: [],
       players: [
         {
@@ -690,7 +713,7 @@ io.on('connection', (socket) => {
     if (!authUser || !room || room.winner) return;
 
     if (room.started) {
-      socket.emit('error_msg', 'Oyun başladıktan sonra 5x5 kart değiştirilemez.');
+      socket.emit('error_msg', 'Oyun başladıktan sonra 6x4 kart değiştirilemez.');
       return;
     }
 
@@ -703,18 +726,18 @@ io.on('connection', (socket) => {
       return;
     }
 
-    if (!Array.isArray(numbers) || numbers.length !== 25) {
-      socket.emit('error_msg', '5x5 kart için 25 rakam gerekli.');
+    if (!Array.isArray(numbers) || numbers.length !== BOARD_SIZE) {
+      socket.emit('error_msg', '6x4 kart için 24 rakam gerekli.');
       return;
     }
 
     const uniqueSet = new Set(numbers);
     const valid =
-      uniqueSet.size === 25 &&
-      numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 50);
+      uniqueSet.size === BOARD_SIZE &&
+      numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= POOL_MAX_NUMBER);
 
     if (!valid) {
-      socket.emit('error_msg', '1 ile 50 arasında 25 farklı rakam olmalı.');
+      socket.emit('error_msg', `1 ile ${POOL_MAX_NUMBER} arasında 24 farklı rakam olmalı.`);
       return;
     }
 
@@ -734,8 +757,8 @@ io.on('connection', (socket) => {
     const player = room.players.find((p) => p.id === playerKey);
     if (!player) return;
 
-    if (!Array.isArray(player.board) || player.board.length !== 25) {
-      socket.emit('error_msg', 'Hazırım demek için önce 5x5 kartını doldurmalısın.');
+    if (!Array.isArray(player.board) || player.board.length !== BOARD_SIZE) {
+      socket.emit('error_msg', 'Hazırım demek için önce 6x4 kartını 24 rakamla doldurmalısın.');
       return;
     }
 
@@ -761,7 +784,7 @@ io.on('connection', (socket) => {
     }
 
     const allReady = room.players.every(
-      (p) => Array.isArray(p.board) && p.board.length === 25 && Boolean(p.ready)
+      (p) => Array.isArray(p.board) && p.board.length === BOARD_SIZE && Boolean(p.ready)
     );
     if (!allReady) {
       socket.emit('error_msg', 'Tüm oyuncular kartını seçip Hazırım butonuna basmalı.');
@@ -777,7 +800,12 @@ io.on('connection', (socket) => {
       p.markedCount = 0;
     });
 
-    scheduleTurnTimer(code);
+    if (room.mode === 'auto') {
+      scheduleAutoDrawTimer(code);
+    } else {
+      scheduleTurnTimer(code);
+    }
+
     broadcastRoomState(code);
     broadcastLobbyRooms();
   });
@@ -787,7 +815,7 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!room || !room.winner) return;
 
-    clearRoomTurnTimer(room);
+    clearRoomTimers(room);
     room.started = false;
     room.winner = null;
     room.pickedNumbers = [];
@@ -818,6 +846,11 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!authUser || !room || !room.started || room.winner) return;
 
+    if (room.mode === 'auto') {
+      socket.emit('error_msg', 'Bu masa Otomatik modda; rakamlar 5 saniyede bir otomatik çekilir.');
+      return;
+    }
+
     const playerKey = `u_${authUser.id}`;
     const currentPlayer = room.players[room.turnIndex];
     if (!currentPlayer || currentPlayer.id !== playerKey) {
@@ -826,7 +859,7 @@ io.on('connection', (socket) => {
     }
 
     const num = Number(number);
-    if (!Number.isInteger(num) || num < 1 || num > 50) return;
+    if (!Number.isInteger(num) || num < 1 || num > POOL_MAX_NUMBER) return;
     if (room.pickedNumbers.includes(num)) {
       socket.emit('error_msg', 'Bu rakam daha önce seçildi.');
       return;
@@ -877,7 +910,11 @@ io.on('connection', (socket) => {
       }
 
       if (currentRoom.started && !currentRoom.winner) {
-        scheduleTurnTimer(code);
+        if (currentRoom.mode === 'auto') {
+          scheduleAutoDrawTimer(code);
+        } else {
+          scheduleTurnTimer(code);
+        }
       }
 
       broadcastRoomState(code);
