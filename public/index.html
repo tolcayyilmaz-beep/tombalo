@@ -93,9 +93,10 @@
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 14px;
-      padding: 16px;
+      padding: 14px;
       display: none;
       gap: 10px;
+      width: 100%;
     }
     .panel-card.active { display: grid; }
     .panel-card h2 {
@@ -122,11 +123,72 @@
       gap: 8px;
       margin-top: 2px;
     }
-    .form-group {
-      display: grid;
-      grid-template-columns: 1fr auto;
+    .lobby-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
+    .rooms-box {
+      display: grid;
+      gap: 6px;
+      max-height: 46dvh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .room-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .room-item-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .room-item-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .room-item-sub {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .room-status-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .room-status-pill.open {
+      background: #14532d;
+      color: #dcfce7;
+      border: 1px solid #4ade80;
+    }
+    .room-status-pill.playing {
+      background: #422006;
+      color: #fde68a;
+      border: 1px solid #f59e0b;
+    }
+    .empty-rooms {
+      text-align: center;
+      padding: 18px 10px;
+      font-size: 13px;
+      color: #94a3b8;
+      background: #0f172a;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+    }
+
     input, button {
       min-height: 42px;
       padding: 8px 12px;
@@ -230,11 +292,6 @@
       border-color: #f87171;
       color: #fecaca;
     }
-    .start-mini-btn {
-      min-height: 32px;
-      padding: 4px 10px;
-      font-size: 13px;
-    }
     .players-strip {
       display: flex;
       gap: 5px;
@@ -255,9 +312,14 @@
       align-items: center;
       gap: 4px;
     }
+    .player-chip.ready-chip {
+      border-color: #4ade80;
+      color: #bbf7d0;
+    }
     .player-chip.active {
       background: #1d4ed8;
       border-color: #93c5fd;
+      color: #ffffff;
       font-weight: 800;
     }
     .player-chip.one-away {
@@ -408,6 +470,11 @@
       border-color: #f59e0b;
       color: #fde68a;
     }
+    .lock-pill.ready {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #dcfce7;
+    }
     .mini-action-btn {
       min-height: 28px;
       padding: 3px 10px;
@@ -553,7 +620,7 @@
     }
 
     @media (max-width: 480px) {
-      .two-col-fields, .btn-row, .form-group { grid-template-columns: 1fr; }
+      .two-col-fields, .btn-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -578,7 +645,7 @@
       <div class="top-right">
         <div id="userPill" class="user-pill"></div>
         <div id="roomPill" class="room-pill" title="Davet linkini kopyalamak için tıkla">
-          Masa: <span id="roomCodeDisplay"></span> • Davet Linki
+          Oda: <span id="roomCodeDisplay"></span> • Davet Linki
         </div>
       </div>
     </div>
@@ -621,19 +688,16 @@
       <p id="registerErrorText" class="status-note err"></p>
     </div>
 
-    <!-- 3. Ekran: Masa Kur veya Katıl -->
+    <!-- 3. Ekran: Aktif Odalar Lobisi -->
     <div class="panel-card" id="lobbyCard">
-      <h2>Tombalo Masası Kur veya Katıl</h2>
-      <div class="form-group">
-        <div style="display:flex;align-items:center;font-size:14px;color:#cbd5e1;padding:0 4px;">
-          Yeni bir masa açıp arkadaşlarını davet et:
+      <div class="lobby-header-row">
+        <div>
+          <h2>Aktif Odalar</h2>
+          <p class="panel-sub">Açık bir odaya tıkla veya yeni oda kur.</p>
         </div>
-        <button id="createRoomBtn">Yeni Masa Kur</button>
+        <button id="createRoomBtn" class="btn-green">Yeni Oda Kur</button>
       </div>
-      <div class="form-group">
-        <input id="roomCodeInput" type="text" placeholder="Masa Kodu (Örn: A7K9P)" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;" />
-        <button id="joinRoomBtn">Masaya Katıl</button>
-      </div>
+      <div class="rooms-box" id="roomsListBox"></div>
       <p id="lobbyErrorText" class="status-note err"></p>
     </div>
 
@@ -641,9 +705,8 @@
     <div id="gameScreen">
       <div class="status-card">
         <div class="status-row">
-          <div class="turn-banner" id="turnBanner">Kartların doldurulması bekleniyor...</div>
+          <div class="turn-banner" id="turnBanner">Kartını seç ve Hazırım butonuna bas...</div>
           <div class="timer-pill" id="timerPill">20s</div>
-          <button id="startGameBtn" class="btn-green start-mini-btn" style="display:none;">Başlat</button>
         </div>
         <div class="players-strip" id="playersList"></div>
       </div>
@@ -672,8 +735,9 @@
             <span id="oneAwayBadge" class="one-away-banner-pill">TOMBALO'YA 1 KALA!</span>
           </span>
           <div class="board-actions">
-            <span id="cardLockBadge" class="lock-pill">Açık</span>
-            <button id="randomBoardBtn" class="btn-green mini-action-btn">Rastgele Doldur</button>
+            <span id="cardLockBadge" class="lock-pill">Kart Seç</span>
+            <button id="randomBoardBtn" class="btn-slate mini-action-btn">Rastgele Doldur</button>
+            <button id="readyBtn" class="btn-green mini-action-btn" disabled>Hazırım</button>
           </div>
         </div>
         <div class="board-wrapper">
@@ -689,7 +753,9 @@
     let authUser = null;
     let myPlayerKey = null;
     let state = null;
+    let availableRooms = [];
     let myBoard = Array(25).fill(null);
+    let myReady = false;
     let flashTimer = null;
     let winnerTimer = null;
     let countdownInterval = null;
@@ -702,7 +768,6 @@
     const urlParams = new URLSearchParams(window.location.search);
     const inviteRoomCode = (urlParams.get('room') || '').trim().toUpperCase();
 
-    const roomCodeInput = document.getElementById('roomCodeInput');
     const loginUsernameInput = document.getElementById('loginUsername');
     const loginPasswordInput = document.getElementById('loginPassword');
     const loginErrorText = document.getElementById('loginErrorText');
@@ -715,10 +780,6 @@
     const usernameCheckText = document.getElementById('usernameCheckText');
     const registerErrorText = document.getElementById('registerErrorText');
     const lobbyErrorText = document.getElementById('lobbyErrorText');
-
-    if (inviteRoomCode) {
-      roomCodeInput.value = inviteRoomCode;
-    }
 
     function getInviteLink(roomCode) {
       const origin = window.location.origin && window.location.origin !== 'null'
@@ -894,9 +955,69 @@
     if (countdownInterval) clearInterval(countdownInterval);
     countdownInterval = setInterval(updateCountdownDisplay, 250);
 
+    function renderRoomsList() {
+      const box = document.getElementById('roomsListBox');
+      if (!box) return;
+      box.innerHTML = '';
+
+      if (!Array.isArray(availableRooms) || availableRooms.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-rooms';
+        empty.textContent = 'Şu anda aktif oda yok. Yeni Oda Kur butonuna basarak oda açabilirsin.';
+        box.appendChild(empty);
+        return;
+      }
+
+      availableRooms.forEach((r) => {
+        const item = document.createElement('div');
+        item.className = 'room-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'room-item-meta';
+
+        const title = document.createElement('div');
+        title.className = 'room-item-title';
+        title.textContent = `Oda ${r.roomCode} • ${r.hostName}`;
+
+        const sub = document.createElement('div');
+        sub.className = 'room-item-sub';
+        sub.textContent = `${r.playerCount}/${r.maxPlayers} Oyuncu • El ${r.round}`;
+
+        meta.appendChild(title);
+        meta.appendChild(sub);
+
+        const right = document.createElement('div');
+        right.style.display = 'flex';
+        right.style.alignItems = 'center';
+        right.style.gap = '6px';
+
+        const pill = document.createElement('span');
+        pill.className = 'room-status-pill ' + (r.started ? 'playing' : 'open');
+        pill.textContent = r.started ? 'Oyunda' : 'Açık';
+
+        const joinBtn = document.createElement('button');
+        joinBtn.className = 'mini-action-btn ' + (r.started ? 'btn-slate' : 'btn-green');
+        joinBtn.textContent = r.started ? 'Başladı' : 'Katıl';
+        joinBtn.disabled = Boolean(r.started) || r.playerCount >= r.maxPlayers;
+        joinBtn.onclick = () => {
+          ensureAudio();
+          lobbyErrorText.textContent = '';
+          socket.emit('join_room', { roomCode: r.roomCode });
+        };
+
+        right.appendChild(pill);
+        right.appendChild(joinBtn);
+
+        item.appendChild(meta);
+        item.appendChild(right);
+        box.appendChild(item);
+      });
+    }
+
     function showAuthPanel(panelId) {
       state = null;
       myBoard = Array(25).fill(null);
+      myReady = false;
       lastAnnouncedWinner = null;
       lastTurnId = null;
       clearTimeout(flashTimer);
@@ -924,6 +1045,10 @@
       }
 
       document.getElementById(panelId).classList.add('active');
+      if (panelId === 'lobbyCard') {
+        socket.emit('get_rooms');
+        renderRoomsList();
+      }
       renderPool();
       renderBoard();
     }
@@ -996,12 +1121,6 @@
       socket.emit('create_room');
     };
 
-    document.getElementById('joinRoomBtn').onclick = () => {
-      ensureAudio();
-      lobbyErrorText.textContent = '';
-      socket.emit('join_room', { roomCode: roomCodeInput.value });
-    };
-
     document.getElementById('roomPill').onclick = async () => {
       const code = state?.roomCode;
       if (!code) return;
@@ -1022,7 +1141,7 @@
         pill.textContent = `Link Kopyalandı (${code})`;
         setTimeout(() => {
           pill.classList.remove('copied');
-          pill.innerHTML = `Masa: <span id="roomCodeDisplay">${code}</span> • Davet Linki`;
+          pill.innerHTML = `Oda: <span id="roomCodeDisplay">${code}</span> • Davet Linki`;
         }, 1600);
       } catch (_) {}
     };
@@ -1036,20 +1155,26 @@
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
       myBoard = pool.slice(0, 25);
+      myReady = false;
       renderBoard();
       renderPool();
       socket.emit('submit_board', { numbers: myBoard });
     };
 
-    document.getElementById('startGameBtn').onclick = () => {
+    document.getElementById('readyBtn').onclick = () => {
       ensureAudio();
-      lobbyErrorText.textContent = '';
-      socket.emit('start_game');
+      if (state && state.started) return;
+      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
+      if (!hasFullBoard) return;
+      myReady = true;
+      renderBoard();
+      socket.emit('set_ready');
     };
 
     document.getElementById('restartGameBtn').onclick = () => {
       ensureAudio();
       myBoard = Array(25).fill(null);
+      myReady = false;
       lastAnnouncedWinner = null;
       lastTurnId = null;
       document.getElementById('winnerSpotlight').classList.remove('show');
@@ -1060,6 +1185,11 @@
       socket.emit('leave_room');
       showAuthPanel('lobbyCard');
     };
+
+    socket.on('rooms_list', (list) => {
+      availableRooms = Array.isArray(list) ? list : [];
+      renderRoomsList();
+    });
 
     socket.on('username_check_result', ({ available, reason }) => {
       if (available) {
@@ -1079,25 +1209,29 @@
       registerErrorText.textContent = msg;
     });
 
-    function onAuthenticated(user) {
+    function onAuthenticated(user, roomsList) {
       authUser = user;
       myPlayerKey = `u_${user.id}`;
+      if (Array.isArray(roomsList)) {
+        availableRooms = roomsList;
+      }
       showAuthPanel('lobbyCard');
       if (inviteRoomCode) {
         socket.emit('join_room', { roomCode: inviteRoomCode });
       }
     }
 
-    socket.on('auth_success', ({ user }) => {
-      onAuthenticated(user);
+    socket.on('auth_success', ({ user, rooms }) => {
+      onAuthenticated(user, rooms);
     });
 
-    socket.on('register_success', ({ user }) => {
-      onAuthenticated(user);
+    socket.on('register_success', ({ user, rooms }) => {
+      onAuthenticated(user, rooms);
     });
 
-    socket.on('session_bound', ({ roomCode, playerKey, board }) => {
+    socket.on('session_bound', ({ roomCode, playerKey, board, ready }) => {
       myPlayerKey = playerKey;
+      myReady = Boolean(ready);
       if (Array.isArray(board) && board.length === 25) {
         myBoard = board;
       }
@@ -1105,7 +1239,10 @@
       renderPool();
     });
 
-    socket.on('returned_lobby', () => {
+    socket.on('returned_lobby', ({ rooms } = {}) => {
+      if (Array.isArray(rooms)) {
+        availableRooms = rooms;
+      }
       showAuthPanel('lobbyCard');
     });
 
@@ -1132,12 +1269,18 @@
       if (nextState.round && nextState.round !== lastRound) {
         lastRound = nextState.round;
         myBoard = Array(25).fill(null);
+        myReady = false;
         lastAnnouncedWinner = null;
         lastTurnId = null;
       }
 
       const prevTurnId = lastTurnId;
       state = nextState;
+
+      const me = state.players.find((p) => p.id === myPlayerKey);
+      if (me) {
+        myReady = Boolean(me.ready);
+      }
 
       const isMyTurn = Boolean(
         myPlayerKey &&
@@ -1159,40 +1302,56 @@
       const roomPill = document.getElementById('roomPill');
       roomPill.style.display = 'inline-block';
       if (!roomPill.classList.contains('copied')) {
-        roomPill.innerHTML = `Masa: <span id="roomCodeDisplay">${state.roomCode}</span> • Davet Linki`;
-      }
-
-      const startBtn = document.getElementById('startGameBtn');
-      const allReady = state.players.length >= 2 && state.players.length <= 8 &&
-        state.players.every((p) => p.boardReady);
-      if (state.hostId === myPlayerKey && !state.started && !state.winner) {
-        startBtn.style.display = 'inline-block';
-        startBtn.disabled = !allReady;
-      } else {
-        startBtn.style.display = 'none';
+        roomPill.innerHTML = `Oda: <span id="roomCodeDisplay">${state.roomCode}</span> • Davet Linki`;
       }
 
       const randomBtn = document.getElementById('randomBoardBtn');
+      const readyBtn = document.getElementById('readyBtn');
       const lockBadge = document.getElementById('cardLockBadge');
+      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
       const isCardLocked = Boolean(state.started);
 
       randomBtn.disabled = isCardLocked;
       randomBtn.classList.toggle('btn-locked', isCardLocked);
       randomBtn.textContent = isCardLocked ? 'Kilitli' : 'Rastgele Doldur';
-      lockBadge.textContent = isCardLocked ? 'Kart Kilitli' : 'Açık';
-      lockBadge.classList.toggle('locked', isCardLocked);
+
+      if (isCardLocked) {
+        readyBtn.disabled = true;
+        readyBtn.classList.add('btn-locked');
+        readyBtn.textContent = 'Oyunda';
+        lockBadge.textContent = 'Kart Kilitli';
+        lockBadge.className = 'lock-pill locked';
+      } else if (myReady) {
+        readyBtn.disabled = true;
+        readyBtn.classList.remove('btn-locked');
+        readyBtn.textContent = 'Hazır ✓';
+        lockBadge.textContent = 'Hazırım';
+        lockBadge.className = 'lock-pill ready';
+      } else {
+        readyBtn.disabled = !hasFullBoard;
+        readyBtn.classList.remove('btn-locked');
+        readyBtn.textContent = 'Hazırım';
+        lockBadge.textContent = hasFullBoard ? 'Kart Seçildi' : 'Kart Seç';
+        lockBadge.className = 'lock-pill';
+      }
 
       const playersList = document.getElementById('playersList');
       playersList.innerHTML = '';
       state.players.forEach((p) => {
         const chip = document.createElement('div');
         let chipCls = 'player-chip';
+        if (!state.started && p.ready) chipCls += ' ready-chip';
         if (p.id === state.currentTurnId) chipCls += ' active';
         if (p.oneAway) chipCls += ' one-away';
         if (p.connected === false) chipCls += ' offline';
         chip.className = chipCls;
 
-        const status = p.boardReady ? `${p.markedCount}/25` : 'Bekliyor';
+        let status = '';
+        if (state.started) {
+          status = `${p.markedCount}/25`;
+        } else {
+          status = p.ready ? 'Hazır ✓' : (p.boardReady ? 'Kart Seçti' : 'Kart Bekleniyor');
+        }
         const connLabel = p.connected === false ? ' (Kopuk)' : '';
         chip.textContent = `${p.name} (${status})${connLabel}`;
 
@@ -1224,7 +1383,7 @@
       } else {
         endGameBar.classList.remove('show');
         if (!state.started) {
-          turnBanner.textContent = `Masa hazır (${state.players.length}/8) — Kartını doldur`;
+          turnBanner.textContent = `Odada ${state.players.length}/8 oyuncu • Hazır: ${state.readyCount}/${state.players.length}`;
         } else {
           if (isMyTurn) turnBanner.classList.add('my-turn');
           turnBanner.textContent = isMyTurn
