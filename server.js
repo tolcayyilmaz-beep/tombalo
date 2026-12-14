@@ -32,6 +32,7 @@ function broadcastRoomState(roomCode) {
     hostId: room.hostId,
     started: room.started,
     winner: room.winner,
+    round: room.round,
     currentTurnId: room.players[room.turnIndex]?.id || null,
     currentTurnName: room.players[room.turnIndex]?.name || null,
     pickedNumbers: room.pickedNumbers,
@@ -44,8 +45,38 @@ function broadcastRoomState(roomCode) {
   });
 }
 
+function removePlayerFromRoom(socket) {
+  const code = socket.data.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  socket.data.roomCode = null;
+  socket.leave(code);
+  if (!room) return;
+
+  const idx = room.players.findIndex((p) => p.id === socket.id);
+  if (idx === -1) return;
+
+  room.players.splice(idx, 1);
+
+  if (room.players.length === 0) {
+    rooms.delete(code);
+    return;
+  }
+
+  if (room.hostId === socket.id) {
+    room.hostId = room.players[0].id;
+  }
+
+  if (room.turnIndex >= room.players.length) {
+    room.turnIndex = 0;
+  }
+
+  broadcastRoomState(code);
+}
+
 io.on('connection', (socket) => {
   socket.on('create_room', ({ playerName }) => {
+    removePlayerFromRoom(socket);
     const cleanName = String(playerName || '').trim().slice(0, 24);
     if (!cleanName) {
       socket.emit('error_msg', 'Lütfen oyuncu adını gir.');
@@ -58,6 +89,7 @@ io.on('connection', (socket) => {
       hostId: socket.id,
       started: false,
       winner: null,
+      round: 1,
       turnIndex: 0,
       pickedNumbers: [],
       players: [
@@ -77,6 +109,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join_room', ({ roomCode, playerName }) => {
+    removePlayerFromRoom(socket);
     const code = String(roomCode || '').trim().toUpperCase();
     const cleanName = String(playerName || '').trim().slice(0, 24);
     const room = rooms.get(code);
@@ -176,6 +209,30 @@ io.on('connection', (socket) => {
     broadcastRoomState(code);
   });
 
+  socket.on('restart_game', () => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || !room.winner) return;
+
+    room.started = false;
+    room.winner = null;
+    room.pickedNumbers = [];
+    room.turnIndex = 0;
+    room.round = (room.round || 1) + 1;
+
+    room.players.forEach((p) => {
+      p.board = null;
+      p.markedCount = 0;
+    });
+
+    broadcastRoomState(code);
+  });
+
+  socket.on('leave_room', () => {
+    removePlayerFromRoom(socket);
+    socket.emit('returned_lobby');
+  });
+
   socket.on('pick_number', ({ number }) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
@@ -217,30 +274,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    const code = socket.data.roomCode;
-    if (!code) return;
-    const room = rooms.get(code);
-    if (!room) return;
-
-    const idx = room.players.findIndex((p) => p.id === socket.id);
-    if (idx === -1) return;
-
-    room.players.splice(idx, 1);
-
-    if (room.players.length === 0) {
-      rooms.delete(code);
-      return;
-    }
-
-    if (room.hostId === socket.id) {
-      room.hostId = room.players[0].id;
-    }
-
-    if (room.turnIndex >= room.players.length) {
-      room.turnIndex = 0;
-    }
-
-    broadcastRoomState(code);
+    removePlayerFromRoom(socket);
   });
 });
 
