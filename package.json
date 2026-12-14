@@ -1,0 +1,16 @@
+{
+  "name": "tombalo-online",
+  "version": "1.0.0",
+  "description": "Tombalo - 1-50 rakam secimli ve 5x5 tablolu online cok oyunculu oyun",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

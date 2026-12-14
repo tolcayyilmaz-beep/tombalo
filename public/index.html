@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tombalo — Online 1-50 & 5x5 Oyun</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .container { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+    .brand-header {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding: 4px 2px;
+    }
+    .brand-title { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; color: #38bdf8; }
+    .brand-sub { font-size: 13px; color: #94a3b8; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, button {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid #475569;
+      font-size: 15px; background: #0f172a; color: #f8fafc;
+    }
+    button { background: #2563eb; border-color: #3b82f6; cursor: pointer; font-weight: 600; }
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: #16a34a; border-color: #22c55e; }
+    .btn-green:hover:not(:disabled) { background: #15803d; }
+
+    .turn-banner {
+      font-size: 20px; font-weight: 700; text-align: center;
+      padding: 12px; border-radius: 10px; background: #172554; border: 1px solid #3b82f6;
+    }
+    .players-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .player-chip {
+      padding: 6px 12px; border-radius: 999px; background: #0f172a;
+      border: 1px solid #475569; font-size: 14px;
+    }
+    .player-chip.active { background: #1d4ed8; border-color: #93c5fd; font-weight: 700; }
+
+    .pool-grid {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px;
+    }
+    @media (max-width: 600px) {
+      .pool-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+    .pool-btn {
+      padding: 10px 0; text-align: center; border-radius: 8px;
+      background: #334155; border: 1px solid #475569; font-weight: 700;
+    }
+    .pool-btn.picked { background: #475569; color: #94a3b8; text-decoration: line-through; }
+
+    .board-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      max-width: 420px; margin: 12px auto 0;
+    }
+    .cell {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; font-size: 20px; font-weight: 700;
+      background: #0f172a; border: 2px solid #475569;
+    }
+    .cell.marked {
+      background: #166534; border-color: #4ade80; color: #dcfce7;
+    }
+
+    #flashOverlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center;
+      flex-direction: column; z-index: 999; pointer-events: none;
+    }
+    #flashOverlay.show { display: flex; }
+    #flashNumber { font-size: 128px; font-weight: 900; color: #38bdf8; line-height: 1; }
+    #flashBy { font-size: 22px; margin-top: 8px; color: #e2e8f0; }
+
+    .winner-box {
+      padding: 14px; border-radius: 10px; background: #14532d;
+      border: 1px solid #4ade80; text-align: center; font-size: 20px; font-weight: 800;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="flashOverlay">
+    <div id="flashNumber"></div>
+    <div id="flashBy"></div>
+  </div>
+
+  <div class="container">
+    <div class="brand-header">
+      <div class="brand-title">TOMBALO</div>
+      <div class="brand-sub">1–50 Havuz • 5x5 Tablo • 2–8 Oyuncu</div>
+    </div>
+
+    <div class="card" id="lobbyCard">
+      <h2>Tombalo Masası Kur veya Katıl</h2>
+      <div class="row">
+        <input id="playerName" type="text" placeholder="Oyuncu adın" maxlength="24" />
+        <button id="createRoomBtn">Yeni Masa Kur</button>
+      </div>
+      <div class="row" style="margin-top: 12px;">
+        <input id="roomCodeInput" type="text" placeholder="Masa Kodu (Örn: A7K9P)" maxlength="6" style="text-transform:uppercase;" />
+        <button id="joinRoomBtn">Masaya Katıl</button>
+      </div>
+      <p id="errorText" style="color: #f87171; margin-top: 10px;"></p>
+    </div>
+
+    <div class="card" id="gameCard" style="display:none;">
+      <div class="row" style="justify-content: space-between;">
+        <div><strong>Tombalo Masa Kodu:</strong> <span id="roomCodeDisplay"></span></div>
+        <button id="startGameBtn" class="btn-green" style="display:none;">Oyunu Başlat</button>
+      </div>
+
+      <div class="players-list" id="playersList"></div>
+
+      <div class="turn-banner" id="turnBanner" style="margin-top: 12px;">
+        Oyuncuların 5x5 tablolarını doldurması bekleniyor...
+      </div>
+
+      <div class="winner-box" id="winnerBox" style="margin-top: 12px;"></div>
+    </div>
+
+    <div class="card" id="poolCard" style="display:none;">
+      <h3>Rakam Seçimi (1 - 50)</h3>
+      <div class="pool-grid" id="poolGrid"></div>
+    </div>
+
+    <div class="card" id="boardCard" style="display:none;">
+      <div class="row" style="justify-content: space-between;">
+        <h3>5x5 Tablon (<span id="markedCountText">0</span> / 25)</h3>
+        <button id="randomBoardBtn" class="btn-green">Rastgele Doldur</button>
+      </div>
+      <div class="board-grid" id="boardGrid"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let state = null;
+    let myBoard = Array(25).fill(null);
+    let flashTimer = null;
+
+    const playerNameInput = document.getElementById('playerName');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const errorText = document.getElementById('errorText');
+
+    document.getElementById('createRoomBtn').onclick = () => {
+      errorText.textContent = '';
+      socket.emit('create_room', { playerName: playerNameInput.value });
+    };
+
+    document.getElementById('joinRoomBtn').onclick = () => {
+      errorText.textContent = '';
+      socket.emit('join_room', {
+        roomCode: roomCodeInput.value,
+        playerName: playerNameInput.value
+      });
+    };
+
+    document.getElementById('randomBoardBtn').onclick = () => {
+      const pool = Array.from({ length: 50 }, (_, i) => i + 1);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      myBoard = pool.slice(0, 25);
+      renderBoard();
+      socket.emit('submit_board', { numbers: myBoard });
+    };
+
+    document.getElementById('startGameBtn').onclick = () => {
+      errorText.textContent = '';
+      socket.emit('start_game');
+    };
+
+    socket.on('error_msg', (msg) => {
+      errorText.textContent = msg;
+      alert(msg);
+    });
+
+    socket.on('number_flash', ({ number, pickedBy }) => {
+      const overlay = document.getElementById('flashOverlay');
+      document.getElementById('flashNumber').textContent = number;
+      document.getElementById('flashBy').textContent = `Seçen: ${pickedBy}`;
+      overlay.classList.add('show');
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        overlay.classList.remove('show');
+      }, 650);
+    });
+
+    socket.on('room_state', (nextState) => {
+      state = nextState;
+      document.getElementById('lobbyCard').style.display = 'none';
+      document.getElementById('gameCard').style.display = 'block';
+      document.getElementById('poolCard').style.display = 'block';
+      document.getElementById('boardCard').style.display = 'block';
+
+      document.getElementById('roomCodeDisplay').textContent = state.roomCode;
+
+      const startBtn = document.getElementById('startGameBtn');
+      const allReady = state.players.length >= 2 && state.players.length <= 8 &&
+        state.players.every((p) => p.boardReady);
+      if (state.hostId === socket.id && !state.started) {
+        startBtn.style.display = 'inline-block';
+        startBtn.disabled = !allReady;
+      } else {
+        startBtn.style.display = 'none';
+      }
+
+      const playersList = document.getElementById('playersList');
+      playersList.innerHTML = '';
+      state.players.forEach((p) => {
+        const chip = document.createElement('div');
+        chip.className = 'player-chip' + (p.id === state.currentTurnId ? ' active' : '');
+        const status = p.boardReady ? `${p.markedCount}/25` : 'Tablo bekliyor';
+        chip.textContent = `${p.name} (${status})`;
+        playersList.appendChild(chip);
+      });
+
+      const turnBanner = document.getElementById('turnBanner');
+      if (!state.started) {
+        turnBanner.textContent = `Tombalo masası hazır (${state.players.length}/8 oyuncu). Tabloları doldurup oyunu başlat.`;
+      } else if (state.winner) {
+        turnBanner.textContent = `Tombalo bitti! Kazanan: ${state.winner.name}`;
+      } else {
+        const isMyTurn = state.currentTurnId === socket.id;
+        turnBanner.textContent = isMyTurn
+          ? `Sıra SENDE (${state.currentTurnName}) — Yukarıdan 1-50 arası bir rakam seç!`
+          : `Sıradaki oyuncu: ${state.currentTurnName}`;
+      }
+
+      const winnerBox = document.getElementById('winnerBox');
+      if (state.winner) {
+        winnerBox.style.display = 'block';
+        winnerBox.textContent = `TOMBALO KAZANANI: ${state.winner.name}! Tüm 25 rakamı işaretlendi.`;
+      } else {
+        winnerBox.style.display = 'none';
+      }
+
+      renderPool();
+      renderBoard();
+    });
+
+    function renderPool() {
+      const poolGrid = document.getElementById('poolGrid');
+      poolGrid.innerHTML = '';
+      const canPick = Boolean(
+        state &&
+        state.started &&
+        !state.winner &&
+        state.currentTurnId === socket.id
+      );
+
+      for (let n = 1; n <= 50; n++) {
+        const btn = document.createElement('button');
+        const picked = state?.pickedNumbers?.includes(n);
+        btn.className = 'pool-btn' + (picked ? ' picked' : '');
+        btn.textContent = n;
+        btn.disabled = !canPick || picked;
+        btn.onclick = () => socket.emit('pick_number', { number: n });
+        poolGrid.appendChild(btn);
+      }
+    }
+
+    function renderBoard() {
+      const boardGrid = document.getElementById('boardGrid');
+      boardGrid.innerHTML = '';
+      const pickedSet = new Set(state?.pickedNumbers || []);
+      let marked = 0;
+
+      myBoard.forEach((val) => {
+        const cell = document.createElement('div');
+        const isMarked = val !== null && pickedSet.has(val);
+        if (isMarked) marked++;
+        cell.className = 'cell' + (isMarked ? ' marked' : '');
+        cell.textContent = val !== null ? val : '-';
+        boardGrid.appendChild(cell);
+      });
+
+      document.getElementById('markedCountText').textContent = marked;
+    }
+
+    renderPool();
+    renderBoard();
+  </script>
+</body>
+</html>
