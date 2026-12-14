@@ -55,12 +55,22 @@
     }
     .room-pill {
       font-size: 12px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 7px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
       background: #0f172a;
-      border: 1px solid #475569;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
       display: none;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .room-pill:active { transform: scale(0.97); }
+    .room-pill.copied {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #dcfce7;
     }
 
     /* Lobi Ekranı */
@@ -104,6 +114,8 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-green { background: #16a34a; border-color: #22c55e; }
     .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-slate { background: #334155; border-color: #64748b; }
+    .btn-slate:hover:not(:disabled) { background: #475569; }
     .btn-locked {
       background: #334155 !important;
       border-color: #64748b !important;
@@ -205,6 +217,20 @@
       align-items: center;
       flex-shrink: 0;
     }
+    .legend-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: #fca5a5;
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #dc2626;
+      display: inline-block;
+    }
     .pool-grid {
       flex: 1;
       min-height: 0;
@@ -227,11 +253,25 @@
       align-items: center;
       justify-content: center;
     }
+    /* Oyuncunun kendi kartındaki rakamlar yukarıda kırmızı vurgu ile görünür */
+    .pool-btn.my-card {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fee2e2;
+      box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.45);
+    }
     .pool-btn.picked {
       background: #1e293b;
       border-color: #334155;
       color: #64748b;
       text-decoration: line-through;
+      box-shadow: none;
+    }
+    .pool-btn.my-card.picked {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #dcfce7;
+      text-decoration: none;
     }
 
     /* 3. Bölge: 5x5 Tablo */
@@ -345,12 +385,100 @@
       color: #e2e8f0;
     }
 
+    /* Konfeti & Kazanan Banner */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1000;
+      display: none;
+    }
+    #confettiCanvas.show { display: block; }
+
+    #winnerSpotlight {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1001;
+      pointer-events: none;
+    }
+    #winnerSpotlight.show { display: flex; }
+    .winner-card {
+      background: linear-gradient(135deg, #14532d, #0f172a);
+      border: 2px solid #4ade80;
+      border-radius: 18px;
+      padding: 20px 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .winner-tag {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #86efac;
+      text-transform: uppercase;
+    }
+    .winner-name {
+      font-size: clamp(28px, 8vw, 44px);
+      font-weight: 900;
+      color: #ffffff;
+      margin-top: 6px;
+    }
+
+    /* Oyun Sonu Kontrol Çubuğu */
+    #endGameBar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: #14532d;
+      border: 1px solid #4ade80;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    #endGameBar.show { display: flex; }
+    .end-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #dcfce7;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .end-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .end-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
     @media (max-width: 420px) {
       .form-group { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div id="winnerSpotlight">
+    <div class="winner-card">
+      <div class="winner-tag">TOMBALO KAZANANI</div>
+      <div class="winner-name" id="spotlightWinnerName"></div>
+    </div>
+  </div>
+
   <div id="flashOverlay">
     <div id="flashNumber"></div>
     <div id="flashBy"></div>
@@ -359,7 +487,9 @@
   <div class="app-shell">
     <div class="top-bar">
       <div class="brand-title">TOMBALO</div>
-      <div id="roomPill" class="room-pill">Masa: <span id="roomCodeDisplay"></span></div>
+      <div id="roomPill" class="room-pill" title="Kopyalamak için tıkla">
+        Masa: <span id="roomCodeDisplay"></span>
+      </div>
     </div>
 
     <div id="lobbyCard">
@@ -384,9 +514,18 @@
         <div class="players-strip" id="playersList"></div>
       </div>
 
+      <div id="endGameBar">
+        <div class="end-label" id="endWinnerText">Oyun Bitti!</div>
+        <div class="end-actions">
+          <button id="restartGameBtn" class="btn-green end-btn">Tekrar Başlat</button>
+          <button id="homeMenuBtn" class="btn-slate end-btn">Ana Menü</button>
+        </div>
+      </div>
+
       <div class="pool-card">
         <div class="section-label">
           <span>1 – 50 RAKAM HAVUZU</span>
+          <span class="legend-hint"><span class="legend-dot"></span>Kartındaki Rakam</span>
           <span id="pickedCountLabel">0 / 50</span>
         </div>
         <div class="pool-grid" id="poolGrid"></div>
@@ -413,17 +552,181 @@
     let state = null;
     let myBoard = Array(25).fill(null);
     let flashTimer = null;
+    let winnerTimer = null;
+    let confettiAnimId = null;
+    let lastAnnouncedWinner = null;
+    let lastRound = 1;
+
+    // Web Audio API Ses Motoru (harici dosya gerektirmez)
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTinSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1320, now);
+      osc.frequency.exponentialRampToValueAtTime(990, now + 0.14);
+
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(2640, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+
+      overtoneGain.gain.setValueAtTime(0.001, now);
+      overtoneGain.gain.linearRampToValueAtTime(0.05, now + 0.005);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.08);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      gain.connect(ctx.destination);
+      overtoneGain.connect(ctx.destination);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + 0.17);
+      overtone.stop(now + 0.09);
+    }
+
+    function playWinFanfare() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const start = ctx.currentTime + idx * 0.11;
+        const duration = idx === notes.length - 1 ? 0.42 : 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      });
+    }
+
+    // Konfeti Efekti
+    function launchConfetti(durationMs = 3500) {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      canvas.classList.add('show');
+
+      const colors = ['#38bdf8', '#4ade80', '#facc15', '#f87171', '#c084fc', '#fb923c'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.5,
+        w: 6 + Math.random() * 7,
+        h: 4 + Math.random() * 5,
+        vx: (Math.random() - 0.5) * 3.5,
+        vy: 2.5 + Math.random() * 4.5,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.2,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      const startTime = performance.now();
+
+      function tick(now) {
+        const elapsed = now - startTime;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (const p of pieces) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+
+        if (elapsed < durationMs) {
+          confettiAnimId = requestAnimationFrame(tick);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.remove('show');
+          confettiAnimId = null;
+        }
+      }
+
+      confettiAnimId = requestAnimationFrame(tick);
+    }
+
+    function showWinnerCelebration(winnerName) {
+      const spotlight = document.getElementById('winnerSpotlight');
+      document.getElementById('spotlightWinnerName').textContent = winnerName;
+      spotlight.classList.add('show');
+      playWinFanfare();
+      launchConfetti(3500);
+
+      clearTimeout(winnerTimer);
+      winnerTimer = setTimeout(() => {
+        spotlight.classList.remove('show');
+      }, 3500);
+    }
+
+    function resetToLobbyUI() {
+      state = null;
+      myBoard = Array(25).fill(null);
+      lastAnnouncedWinner = null;
+      clearTimeout(flashTimer);
+      clearTimeout(winnerTimer);
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+      document.getElementById('flashOverlay').classList.remove('show');
+      document.getElementById('winnerSpotlight').classList.remove('show');
+      document.getElementById('confettiCanvas').classList.remove('show');
+      document.getElementById('endGameBar').classList.remove('show');
+      document.getElementById('gameScreen').classList.remove('active');
+      document.getElementById('lobbyCard').style.display = 'grid';
+      document.getElementById('roomPill').style.display = 'none';
+      document.getElementById('errorText').textContent = '';
+
+      renderPool();
+      renderBoard();
+    }
 
     const playerNameInput = document.getElementById('playerName');
     const roomCodeInput = document.getElementById('roomCodeInput');
     const errorText = document.getElementById('errorText');
 
     document.getElementById('createRoomBtn').onclick = () => {
+      ensureAudio();
       errorText.textContent = '';
       socket.emit('create_room', { playerName: playerNameInput.value });
     };
 
     document.getElementById('joinRoomBtn').onclick = () => {
+      ensureAudio();
       errorText.textContent = '';
       socket.emit('join_room', {
         roomCode: roomCodeInput.value,
@@ -431,7 +734,32 @@
       });
     };
 
+    document.getElementById('roomPill').onclick = async () => {
+      const code = state?.roomCode;
+      if (!code) return;
+      const pill = document.getElementById('roomPill');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(code);
+        } else {
+          const temp = document.createElement('textarea');
+          temp.value = code;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+        }
+        pill.classList.add('copied');
+        pill.textContent = `Kopyalandı: ${code}`;
+        setTimeout(() => {
+          pill.classList.remove('copied');
+          pill.innerHTML = `Masa: <span id="roomCodeDisplay">${code}</span>`;
+        }, 1400);
+      } catch (_) {}
+    };
+
     document.getElementById('randomBoardBtn').onclick = () => {
+      ensureAudio();
       if (state && state.started) return;
       const pool = Array.from({ length: 50 }, (_, i) => i + 1);
       for (let i = pool.length - 1; i > 0; i--) {
@@ -440,13 +768,32 @@
       }
       myBoard = pool.slice(0, 25);
       renderBoard();
+      renderPool();
       socket.emit('submit_board', { numbers: myBoard });
     };
 
     document.getElementById('startGameBtn').onclick = () => {
+      ensureAudio();
       errorText.textContent = '';
       socket.emit('start_game');
     };
+
+    document.getElementById('restartGameBtn').onclick = () => {
+      ensureAudio();
+      myBoard = Array(25).fill(null);
+      lastAnnouncedWinner = null;
+      document.getElementById('winnerSpotlight').classList.remove('show');
+      socket.emit('restart_game');
+    };
+
+    document.getElementById('homeMenuBtn').onclick = () => {
+      socket.emit('leave_room');
+      resetToLobbyUI();
+    };
+
+    socket.on('returned_lobby', () => {
+      resetToLobbyUI();
+    });
 
     socket.on('error_msg', (msg) => {
       errorText.textContent = msg;
@@ -454,6 +801,7 @@
     });
 
     socket.on('number_flash', ({ number, pickedBy }) => {
+      playTinSound();
       const overlay = document.getElementById('flashOverlay');
       document.getElementById('flashNumber').textContent = number;
       document.getElementById('flashBy').textContent = `Seçen: ${pickedBy}`;
@@ -465,16 +813,25 @@
     });
 
     socket.on('room_state', (nextState) => {
+      if (nextState.round && nextState.round !== lastRound) {
+        lastRound = nextState.round;
+        myBoard = Array(25).fill(null);
+        lastAnnouncedWinner = null;
+      }
+
       state = nextState;
       document.getElementById('lobbyCard').style.display = 'none';
       document.getElementById('gameScreen').classList.add('active');
-      document.getElementById('roomPill').style.display = 'inline-block';
-      document.getElementById('roomCodeDisplay').textContent = state.roomCode;
+      const roomPill = document.getElementById('roomPill');
+      roomPill.style.display = 'inline-block';
+      if (!roomPill.classList.contains('copied')) {
+        roomPill.innerHTML = `Masa: <span id="roomCodeDisplay">${state.roomCode}</span>`;
+      }
 
       const startBtn = document.getElementById('startGameBtn');
       const allReady = state.players.length >= 2 && state.players.length <= 8 &&
         state.players.every((p) => p.boardReady);
-      if (state.hostId === socket.id && !state.started) {
+      if (state.hostId === socket.id && !state.started && !state.winner) {
         startBtn.style.display = 'inline-block';
         startBtn.disabled = !allReady;
       } else {
@@ -502,17 +859,30 @@
       });
 
       const turnBanner = document.getElementById('turnBanner');
+      const endGameBar = document.getElementById('endGameBar');
       turnBanner.classList.remove('winner');
-      if (!state.started) {
-        turnBanner.textContent = `Masa hazır (${state.players.length}/8) — Kartını doldur`;
-      } else if (state.winner) {
+
+      if (state.winner) {
         turnBanner.classList.add('winner');
         turnBanner.textContent = `KAZANAN: ${state.winner.name}! (25/25)`;
+        document.getElementById('endWinnerText').textContent = `Kazanan: ${state.winner.name}`;
+        endGameBar.classList.add('show');
+
+        const winKey = `${state.round}-${state.winner.id}-${state.winner.name}`;
+        if (lastAnnouncedWinner !== winKey) {
+          lastAnnouncedWinner = winKey;
+          showWinnerCelebration(state.winner.name);
+        }
       } else {
-        const isMyTurn = state.currentTurnId === socket.id;
-        turnBanner.textContent = isMyTurn
-          ? `Sıra SENDE — Yukarıdan bir rakam seç!`
-          : `Sıra: ${state.currentTurnName}`;
+        endGameBar.classList.remove('show');
+        if (!state.started) {
+          turnBanner.textContent = `Masa hazır (${state.players.length}/8) — Kartını doldur`;
+        } else {
+          const isMyTurn = state.currentTurnId === socket.id;
+          turnBanner.textContent = isMyTurn
+            ? `Sıra SENDE — Yukarıdan bir rakam seç!`
+            : `Sıra: ${state.currentTurnName}`;
+        }
       }
 
       document.getElementById('pickedCountLabel').textContent = `${state.pickedNumbers.length} / 50`;
@@ -524,6 +894,7 @@
     function renderPool() {
       const poolGrid = document.getElementById('poolGrid');
       poolGrid.innerHTML = '';
+      const myBoardSet = new Set(myBoard.filter((v) => v !== null));
       const canPick = Boolean(
         state &&
         state.started &&
@@ -534,10 +905,19 @@
       for (let n = 1; n <= 50; n++) {
         const btn = document.createElement('button');
         const picked = state?.pickedNumbers?.includes(n);
-        btn.className = 'pool-btn' + (picked ? ' picked' : '');
+        const onMyCard = myBoardSet.has(n);
+
+        let cls = 'pool-btn';
+        if (onMyCard) cls += ' my-card';
+        if (picked) cls += ' picked';
+
+        btn.className = cls;
         btn.textContent = n;
         btn.disabled = !canPick || picked;
-        btn.onclick = () => socket.emit('pick_number', { number: n });
+        btn.onclick = () => {
+          ensureAudio();
+          socket.emit('pick_number', { number: n });
+        };
         poolGrid.appendChild(btn);
       }
     }
