@@ -115,6 +115,11 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!room || room.winner) return;
 
+    if (room.started) {
+      socket.emit('error_msg', 'Oyun başladıktan sonra 5x5 tablo değiştirilemez.');
+      return;
+    }
+
     if (!Array.isArray(numbers) || numbers.length !== 25) {
       socket.emit('error_msg', '5x5 tablo için 25 rakam gerekli.');
       return;
