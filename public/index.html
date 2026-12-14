@@ -2,8 +2,8 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tombalo — Online 1-50 & 5x5 Oyun</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Tombalo — Online Tek Ekran</title>
   <style>
     * {
       box-sizing: border-box;
@@ -12,75 +12,87 @@
     }
     html, body {
       margin: 0;
-      min-height: 100dvh;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
       background: #0f172a;
       color: #f8fafc;
-      overflow-x: hidden;
+      overflow: hidden;
     }
     body {
-      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: center;
     }
-    .container {
-      max-width: 860px;
-      margin: 0 auto;
-      display: grid;
-      gap: 12px;
+    .app-shell {
+      width: 100%;
+      max-width: 760px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
     }
-    .brand-header {
+
+    /* Üst Kompakt Başlık */
+    .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 6px;
-      padding: 2px 4px;
+      padding: 4px 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      flex-shrink: 0;
     }
     .brand-title {
-      font-size: clamp(22px, 6vw, 28px);
+      font-size: clamp(16px, 4.2vw, 20px);
       font-weight: 900;
-      letter-spacing: -0.5px;
       color: #38bdf8;
+      letter-spacing: -0.4px;
     }
-    .brand-sub {
-      font-size: clamp(12px, 3.3vw, 13px);
-      color: #94a3b8;
+    .room-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      display: none;
     }
-    .card {
+
+    /* Lobi Ekranı */
+    #lobbyCard {
+      margin: auto 0;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 14px;
-      padding: 14px;
-      min-width: 0;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
     }
-    .card h2, .card h3 {
-      margin: 0 0 10px 0;
-      font-size: clamp(16px, 4.4vw, 20px);
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
+    #lobbyCard h2 {
+      margin: 0;
+      font-size: 18px;
     }
     .form-group {
       display: grid;
       grid-template-columns: 1fr auto;
       gap: 8px;
-      width: 100%;
     }
     input, button {
-      min-height: 44px;
-      padding: 10px 14px;
-      border-radius: 10px;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 9px;
       border: 1px solid #475569;
-      font-size: 16px;
+      font-size: 15px;
       background: #0f172a;
       color: #f8fafc;
       touch-action: manipulation;
     }
-    input {
-      width: 100%;
-      min-width: 0;
-    }
+    input { width: 100%; min-width: 0; }
     button {
       background: #2563eb;
       border-color: #3b82f6;
@@ -88,47 +100,173 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    button:hover:not(:disabled) {
-      background: #1d4ed8;
-    }
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .btn-green {
-      background: #16a34a;
-      border-color: #22c55e;
-    }
-    .btn-green:hover:not(:disabled) {
-      background: #15803d;
-    }
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: #16a34a; border-color: #22c55e; }
+    .btn-green:hover:not(:disabled) { background: #15803d; }
     .btn-locked {
       background: #334155 !important;
       border-color: #64748b !important;
       color: #cbd5e1 !important;
     }
 
-    .room-top {
+    /* Oyun Ekranı - 3 Bölgeli Tek Ekran Düzeni */
+    #gameScreen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #gameScreen.active {
+      display: flex;
+    }
+
+    /* 1. Bölge: Durum ve Oyuncular */
+    .status-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .status-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .room-badge {
-      font-size: clamp(14px, 4vw, 16px);
-      background: #0f172a;
-      border: 1px solid #475569;
-      padding: 8px 12px;
-      border-radius: 10px;
-    }
-    .lock-pill {
-      display: inline-flex;
-      align-items: center;
       gap: 6px;
-      font-size: 13px;
+    }
+    .turn-banner {
+      flex: 1;
+      font-size: clamp(12px, 3.4vw, 15px);
       font-weight: 700;
       padding: 6px 10px;
+      border-radius: 8px;
+      background: #172554;
+      border: 1px solid #3b82f6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .turn-banner.winner {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #dcfce7;
+    }
+    .start-mini-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+    .players-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .players-strip::-webkit-scrollbar { display: none; }
+    .player-chip {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .player-chip.active {
+      background: #1d4ed8;
+      border-color: #93c5fd;
+      font-weight: 800;
+    }
+
+    /* 2. Bölge: 1-50 Rakam Havuzu (10x5 kompakt grid) */
+    .pool-card {
+      flex: 1;
+      min-height: 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .pool-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .pool-btn {
+      min-height: 0;
+      height: 100%;
+      width: 100%;
+      padding: 0;
+      border-radius: 6px;
+      background: #334155;
+      border: 1px solid #475569;
+      font-size: clamp(11px, 3.1vw, 14px);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pool-btn.picked {
+      background: #1e293b;
+      border-color: #334155;
+      color: #64748b;
+      text-decoration: line-through;
+    }
+
+    /* 3. Bölge: 5x5 Tablo */
+    .board-card {
+      flex: 1.15;
+      min-height: 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .board-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .board-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .board-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .lock-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
       border-radius: 999px;
       background: #0f172a;
       border: 1px solid #475569;
@@ -139,83 +277,38 @@
       border-color: #f59e0b;
       color: #fde68a;
     }
-
-    .turn-banner {
-      font-size: clamp(15px, 4.2vw, 19px);
-      font-weight: 700;
-      text-align: center;
-      padding: 12px;
-      border-radius: 12px;
-      background: #172554;
-      border: 1px solid #3b82f6;
-      line-height: 1.35;
+    .mini-action-btn {
+      min-height: 28px;
+      padding: 3px 10px;
+      font-size: 12px;
+      border-radius: 7px;
     }
-    .players-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .player-chip {
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      font-size: clamp(12px, 3.4vw, 14px);
-    }
-    .player-chip.active {
-      background: #1d4ed8;
-      border-color: #93c5fd;
-      font-weight: 700;
-    }
-
-    .pool-grid {
-      display: grid;
-      grid-template-columns: repeat(10, 1fr);
-      gap: 6px;
-    }
-    .pool-btn {
-      min-height: 40px;
-      padding: 8px 0;
-      text-align: center;
-      border-radius: 8px;
-      background: #334155;
-      border: 1px solid #475569;
-      font-size: clamp(13px, 3.6vw, 15px);
-      font-weight: 700;
-    }
-    .pool-btn.picked {
-      background: #475569;
-      color: #94a3b8;
-      text-decoration: line-through;
-    }
-
-    .board-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .board-header h3 {
-      margin: 0;
-    }
-    .board-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: clamp(6px, 2vw, 8px);
-      max-width: min(420px, 100%);
-      margin: 0 auto;
-    }
-    .cell {
-      aspect-ratio: 1;
-      min-height: 48px;
+    .board-wrapper {
+      flex: 1;
+      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 10px;
-      font-size: clamp(16px, 4.8vw, 21px);
+    }
+    .board-grid {
+      height: 100%;
+      max-height: 100%;
+      aspect-ratio: 1;
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .cell {
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: clamp(14px, 4.2vw, 20px);
       font-weight: 800;
       background: #0f172a;
       border: 2px solid #475569;
@@ -226,11 +319,8 @@
       border-color: #4ade80;
       color: #dcfce7;
     }
-    .board-grid.locked .cell {
-      border-style: solid;
-      opacity: 0.96;
-    }
 
+    /* Büyük Rakam Flaş Katmanı */
     #flashOverlay {
       position: fixed;
       inset: 0;
@@ -239,51 +329,24 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      padding: 20px;
-      text-align: center;
       z-index: 999;
       pointer-events: none;
     }
-    #flashOverlay.show {
-      display: flex;
-    }
+    #flashOverlay.show { display: flex; }
     #flashNumber {
-      font-size: clamp(84px, 28vw, 136px);
+      font-size: clamp(88px, 28vw, 140px);
       font-weight: 900;
       color: #38bdf8;
       line-height: 1;
     }
     #flashBy {
-      font-size: clamp(16px, 5vw, 22px);
-      margin-top: 10px;
+      font-size: clamp(16px, 4.8vw, 22px);
+      margin-top: 8px;
       color: #e2e8f0;
     }
 
-    .winner-box {
-      padding: 14px;
-      border-radius: 12px;
-      background: #14532d;
-      border: 1px solid #4ade80;
-      text-align: center;
-      font-size: clamp(16px, 4.5vw, 20px);
-      font-weight: 800;
-      display: none;
-    }
-
-    @media (max-width: 640px) {
-      .pool-grid {
-        grid-template-columns: repeat(5, 1fr);
-        gap: 6px;
-      }
-      .form-group {
-        grid-template-columns: 1fr;
-      }
-      .room-top button {
-        width: 100%;
-      }
-      .board-header button {
-        width: 100%;
-      }
+    @media (max-width: 420px) {
+      .form-group { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -293,54 +356,54 @@
     <div id="flashBy"></div>
   </div>
 
-  <div class="container">
-    <div class="brand-header">
+  <div class="app-shell">
+    <div class="top-bar">
       <div class="brand-title">TOMBALO</div>
-      <div class="brand-sub">1–50 Havuz • 5x5 Tablo • 2–8 Oyuncu</div>
+      <div id="roomPill" class="room-pill">Masa: <span id="roomCodeDisplay"></span></div>
     </div>
 
-    <div class="card" id="lobbyCard">
+    <div id="lobbyCard">
       <h2>Tombalo Masası Kur veya Katıl</h2>
       <div class="form-group">
         <input id="playerName" type="text" placeholder="Oyuncu adın" maxlength="24" autocomplete="nickname" />
         <button id="createRoomBtn">Yeni Masa Kur</button>
       </div>
-      <div class="form-group" style="margin-top: 10px;">
+      <div class="form-group">
         <input id="roomCodeInput" type="text" placeholder="Masa Kodu (Örn: A7K9P)" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;" />
         <button id="joinRoomBtn">Masaya Katıl</button>
       </div>
-      <p id="errorText" style="color: #f87171; margin: 10px 0 0 0; font-size: 14px;"></p>
+      <p id="errorText" style="color: #f87171; margin: 0; font-size: 13px;"></p>
     </div>
 
-    <div class="card" id="gameCard" style="display:none;">
-      <div class="room-top">
-        <div class="room-badge"><strong>Masa Kodu:</strong> <span id="roomCodeDisplay"></span></div>
-        <button id="startGameBtn" class="btn-green" style="display:none;">Oyunu Başlat</button>
+    <div id="gameScreen">
+      <div class="status-card">
+        <div class="status-row">
+          <div class="turn-banner" id="turnBanner">Kartların doldurulması bekleniyor...</div>
+          <button id="startGameBtn" class="btn-green start-mini-btn" style="display:none;">Başlat</button>
+        </div>
+        <div class="players-strip" id="playersList"></div>
       </div>
 
-      <div class="players-list" id="playersList"></div>
-
-      <div class="turn-banner" id="turnBanner" style="margin-top: 12px;">
-        Oyuncuların 5x5 tablolarını doldurması bekleniyor...
+      <div class="pool-card">
+        <div class="section-label">
+          <span>1 – 50 RAKAM HAVUZU</span>
+          <span id="pickedCountLabel">0 / 50</span>
+        </div>
+        <div class="pool-grid" id="poolGrid"></div>
       </div>
 
-      <div class="winner-box" id="winnerBox" style="margin-top: 12px;"></div>
-    </div>
-
-    <div class="card" id="poolCard" style="display:none;">
-      <h3>Rakam Seçimi (1 - 50)</h3>
-      <div class="pool-grid" id="poolGrid"></div>
-    </div>
-
-    <div class="card" id="boardCard" style="display:none;">
-      <div class="board-header">
-        <h3>5x5 Kartın (<span id="markedCountText">0</span> / 25)</h3>
-        <div class="row" style="width: auto;">
-          <span id="cardLockBadge" class="lock-pill">Açık</span>
-          <button id="randomBoardBtn" class="btn-green">Rastgele Doldur</button>
+      <div class="board-card">
+        <div class="board-toolbar">
+          <span class="board-title">5x5 KARTIN (<span id="markedCountText">0</span>/25)</span>
+          <div class="board-actions">
+            <span id="cardLockBadge" class="lock-pill">Açık</span>
+            <button id="randomBoardBtn" class="btn-green mini-action-btn">Rastgele Doldur</button>
+          </div>
+        </div>
+        <div class="board-wrapper">
+          <div class="board-grid" id="boardGrid"></div>
         </div>
       </div>
-      <div class="board-grid" id="boardGrid"></div>
     </div>
   </div>
 
@@ -404,10 +467,8 @@
     socket.on('room_state', (nextState) => {
       state = nextState;
       document.getElementById('lobbyCard').style.display = 'none';
-      document.getElementById('gameCard').style.display = 'block';
-      document.getElementById('poolCard').style.display = 'block';
-      document.getElementById('boardCard').style.display = 'block';
-
+      document.getElementById('gameScreen').classList.add('active');
+      document.getElementById('roomPill').style.display = 'inline-block';
       document.getElementById('roomCodeDisplay').textContent = state.roomCode;
 
       const startBtn = document.getElementById('startGameBtn');
@@ -422,45 +483,39 @@
 
       const randomBtn = document.getElementById('randomBoardBtn');
       const lockBadge = document.getElementById('cardLockBadge');
-      const boardGrid = document.getElementById('boardGrid');
       const isCardLocked = Boolean(state.started);
 
       randomBtn.disabled = isCardLocked;
       randomBtn.classList.toggle('btn-locked', isCardLocked);
-      randomBtn.textContent = isCardLocked ? 'Kart Kilitli' : 'Rastgele Doldur';
-      lockBadge.textContent = isCardLocked ? 'Kilitli' : 'Açık';
+      randomBtn.textContent = isCardLocked ? 'Kilitli' : 'Rastgele Doldur';
+      lockBadge.textContent = isCardLocked ? 'Kart Kilitli' : 'Açık';
       lockBadge.classList.toggle('locked', isCardLocked);
-      boardGrid.classList.toggle('locked', isCardLocked);
 
       const playersList = document.getElementById('playersList');
       playersList.innerHTML = '';
       state.players.forEach((p) => {
         const chip = document.createElement('div');
         chip.className = 'player-chip' + (p.id === state.currentTurnId ? ' active' : '');
-        const status = p.boardReady ? `${p.markedCount}/25` : 'Tablo bekliyor';
+        const status = p.boardReady ? `${p.markedCount}/25` : 'Bekliyor';
         chip.textContent = `${p.name} (${status})`;
         playersList.appendChild(chip);
       });
 
       const turnBanner = document.getElementById('turnBanner');
+      turnBanner.classList.remove('winner');
       if (!state.started) {
-        turnBanner.textContent = `Tombalo masası hazır (${state.players.length}/8 oyuncu). Kartları doldurup oyunu başlat.`;
+        turnBanner.textContent = `Masa hazır (${state.players.length}/8) — Kartını doldur`;
       } else if (state.winner) {
-        turnBanner.textContent = `Tombalo bitti! Kazanan: ${state.winner.name}`;
+        turnBanner.classList.add('winner');
+        turnBanner.textContent = `KAZANAN: ${state.winner.name}! (25/25)`;
       } else {
         const isMyTurn = state.currentTurnId === socket.id;
         turnBanner.textContent = isMyTurn
-          ? `Sıra SENDE (${state.currentTurnName}) — Yukarıdan 1-50 arası bir rakam seç!`
-          : `Sıradaki oyuncu: ${state.currentTurnName}`;
+          ? `Sıra SENDE — Yukarıdan bir rakam seç!`
+          : `Sıra: ${state.currentTurnName}`;
       }
 
-      const winnerBox = document.getElementById('winnerBox');
-      if (state.winner) {
-        winnerBox.style.display = 'block';
-        winnerBox.textContent = `TOMBALO KAZANANI: ${state.winner.name}! Tüm 25 rakamı işaretlendi.`;
-      } else {
-        winnerBox.style.display = 'none';
-      }
+      document.getElementById('pickedCountLabel').textContent = `${state.pickedNumbers.length} / 50`;
 
       renderPool();
       renderBoard();
