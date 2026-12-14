@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
+const { Pool } = require('pg');
 const { Server } = require('socket.io');
 
 const app = express();
@@ -11,6 +12,177 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const TURN_DURATION_SECONDS = 20;
 const RECONNECT_GRACE_MS = 120000;
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
+});
+
+async function initDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS tombalo_users (
+      id SERIAL PRIMARY KEY,
+      username VARCHAR(24) UNIQUE NOT NULL,
+      first_name VARCHAR(40) NOT NULL,
+      last_name VARCHAR(40) NOT NULL,
+      display_name VARCHAR(85) NOT NULL,
+      password_hash TEXT NOT NULL,
+      wins INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Eski tablo varsa eksik kolonları güvenle ekle
+  await pool.query(`
+    ALTER TABLE tombalo_users
+      ADD COLUMN IF NOT EXISTS first_name VARCHAR(40),
+      ADD COLUMN IF NOT EXISTS last_name VARCHAR(40),
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+  `);
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  const parts = String(storedHash || '').split(':');
+  if (parts.length !== 2) return false;
+  const [salt, originalHex] = parts;
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  const originalBuf = Buffer.from(originalHex, 'hex');
+  if (derivedBuf.length !== originalBuf.length) return false;
+  return crypto.timingSafeEqual(derivedBuf, originalBuf);
+}
+
+function normalizeUsername(raw) {
+  return String(raw || '').trim().toLocaleLowerCase('tr');
+}
+
+async function checkUsernameAvailable(rawUsername) {
+  const username = normalizeUsername(rawUsername);
+  if (!username || username.length < 2) {
+    return { available: false, reason: 'Kullanıcı adı en az 2 karakter olmalı.' };
+  }
+  const res = await pool.query(
+    'SELECT 1 FROM tombalo_users WHERE username = $1 LIMIT 1',
+    [username]
+  );
+  if (res.rows.length > 0) {
+    return { available: false, reason: 'Bu kullanıcı adı zaten kullanılıyor.' };
+  }
+  return { available: true, username };
+}
+
+async function loginUser(rawUsername, rawPassword) {
+  const username = normalizeUsername(rawUsername);
+  const password = String(rawPassword || '');
+
+  if (!username || !password) {
+    return { ok: false, error: 'Lütfen kullanıcı adı ve şifreni gir.' };
+  }
+
+  const existing = await pool.query(
+    'SELECT id, username, first_name, last_name, display_name, password_hash, wins, created_at FROM tombalo_users WHERE username = $1',
+    [username]
+  );
+
+  if (existing.rows.length === 0) {
+    return { ok: false, error: 'Kullanıcı adı bulunamadı. Kayıt Ol butonuyla hesap açabilirsin.' };
+  }
+
+  const row = existing.rows[0];
+  if (!verifyPassword(password, row.password_hash)) {
+    return { ok: false, error: 'Şifre hatalı.' };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id: row.id,
+      username: row.username,
+      firstName: row.first_name || row.display_name,
+      lastName: row.last_name || '',
+      displayName: row.display_name,
+      wins: row.wins,
+      createdAt: row.created_at
+    }
+  };
+}
+
+async function registerUser({ username: rawUsername, firstName: rawFirst, lastName: rawLast, password, passwordConfirm }) {
+  const username = normalizeUsername(rawUsername);
+  const firstName = String(rawFirst || '').trim().slice(0, 40);
+  const lastName = String(rawLast || '').trim().slice(0, 40);
+  const pass = String(password || '');
+  const passConfirm = String(passwordConfirm || '');
+
+  if (!username || username.length < 2) {
+    return { ok: false, error: 'Kullanıcı adı en az 2 karakter olmalı.' };
+  }
+  if (!firstName) {
+    return { ok: false, error: 'Lütfen adını gir.' };
+  }
+  if (!lastName) {
+    return { ok: false, error: 'Lütfen soyadını gir.' };
+  }
+  if (pass.length < 4) {
+    return { ok: false, error: 'Şifre en az 4 karakter olmalı.' };
+  }
+  if (pass !== passConfirm) {
+    return { ok: false, error: 'Girdiğin şifreler birbiriyle uyuşmuyor.' };
+  }
+
+  const check = await checkUsernameAvailable(username);
+  if (!check.available) {
+    return { ok: false, error: check.reason };
+  }
+
+  const displayName = `${firstName} ${lastName}`.trim().slice(0, 85);
+  const passwordHash = hashPassword(pass);
+
+  try {
+    const inserted = await pool.query(
+      `INSERT INTO tombalo_users (username, first_name, last_name, display_name, password_hash, wins, created_at)
+       VALUES ($1, $2, $3, $4, $5, 0, CURRENT_TIMESTAMP)
+       RETURNING id, username, first_name, last_name, display_name, wins, created_at`,
+      [username, firstName, lastName, displayName, passwordHash]
+    );
+
+    const row = inserted.rows[0];
+    return {
+      ok: true,
+      user: {
+        id: row.id,
+        username: row.username,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        displayName: row.display_name,
+        wins: row.wins,
+        createdAt: row.created_at
+      }
+    };
+  } catch (err) {
+    if (err && err.code === '23505') {
+      return { ok: false, error: 'Bu kullanıcı adı zaten kullanılıyor.' };
+    }
+    throw err;
+  }
+}
+
+async function incrementUserWin(userId) {
+  if (!userId) return;
+  try {
+    await pool.query(
+      'UPDATE tombalo_users SET wins = wins + 1 WHERE id = $1',
+      [userId]
+    );
+  } catch (err) {
+    console.error('Galibiyet güncellenemedi:', err.message);
+  }
+}
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -23,10 +195,6 @@ function generateRoomCode() {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
   return rooms.has(code) ? generateRoomCode() : code;
-}
-
-function generateSessionToken() {
-  return crypto.randomBytes(12).toString('hex');
 }
 
 function clearRoomTurnTimer(room) {
@@ -42,6 +210,16 @@ function clearRoomTurnTimer(room) {
 function computeMarkedCount(board, pickedNumbers) {
   if (!Array.isArray(board) || board.length !== 25) return 0;
   return board.filter((n) => pickedNumbers.includes(n)).length;
+}
+
+function declareWinner(roomCode, player) {
+  const room = rooms.get(roomCode);
+  if (!room || room.winner || !player) return;
+  clearRoomTurnTimer(room);
+  room.winner = { id: player.id, name: player.name };
+  if (player.dbUserId) {
+    incrementUserWin(player.dbUserId);
+  }
 }
 
 function applyPickedNumber(roomCode, number, pickedByName, isAutoPick = false) {
@@ -65,7 +243,7 @@ function applyPickedNumber(roomCode, number, pickedByName, isAutoPick = false) {
     if (Array.isArray(p.board) && p.board.includes(num)) {
       p.markedCount = computeMarkedCount(p.board, room.pickedNumbers);
       if (p.markedCount === 25 && !room.winner) {
-        room.winner = { id: p.id, name: p.name };
+        declareWinner(roomCode, p);
       }
     }
   }
@@ -153,11 +331,11 @@ function removePlayerExplicitly(socket) {
   if (!code) return;
   const room = rooms.get(code);
   socket.data.roomCode = null;
-  socket.data.sessionToken = null;
   socket.leave(code);
   if (!room) return;
 
-  const idx = room.players.findIndex((p) => p.id === socket.id);
+  const playerKey = socket.data.playerKey;
+  const idx = room.players.findIndex((p) => p.id === playerKey);
   if (idx === -1) return;
 
   const removed = room.players[idx];
@@ -189,23 +367,75 @@ function removePlayerExplicitly(socket) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ playerName, sessionToken }) => {
-    removePlayerExplicitly(socket);
-    const cleanName = String(playerName || '').trim().slice(0, 24);
-    if (!cleanName) {
-      socket.emit('error_msg', 'Lütfen oyuncu adını gir.');
+  socket.on('check_username', async ({ username }) => {
+    try {
+      const check = await checkUsernameAvailable(username);
+      socket.emit('username_check_result', check);
+    } catch (err) {
+      console.error('Kullanıcı adı kontrol hatası:', err.message);
+      socket.emit('username_check_result', {
+        available: false,
+        reason: 'Kontrol sırasında veritabanı hatası oluştu.'
+      });
+    }
+  });
+
+  socket.on('auth_login', async ({ username, password }) => {
+    try {
+      const result = await loginUser(username, password);
+      if (!result.ok) {
+        socket.emit('auth_error', result.error);
+        return;
+      }
+
+      const playerKey = `u_${result.user.id}`;
+      socket.data.authUser = result.user;
+      socket.data.playerKey = playerKey;
+
+      socket.emit('auth_success', {
+        user: result.user
+      });
+    } catch (err) {
+      console.error('Giriş hatası:', err.message);
+      socket.emit('auth_error', 'Veritabanı bağlantısı kurulamadı.');
+    }
+  });
+
+  socket.on('auth_register', async (payload) => {
+    try {
+      const result = await registerUser(payload || {});
+      if (!result.ok) {
+        socket.emit('register_error', result.error);
+        return;
+      }
+
+      const playerKey = `u_${result.user.id}`;
+      socket.data.authUser = result.user;
+      socket.data.playerKey = playerKey;
+
+      socket.emit('register_success', {
+        user: result.user
+      });
+    } catch (err) {
+      console.error('Kayıt hatası:', err.message);
+      socket.emit('register_error', 'Kayıt sırasında veritabanı hatası oluştu.');
+    }
+  });
+
+  socket.on('create_room', () => {
+    const authUser = socket.data.authUser;
+    if (!authUser) {
+      socket.emit('auth_error', 'Önce giriş yapmalısın.');
       return;
     }
 
+    removePlayerExplicitly(socket);
     const code = generateRoomCode();
-    const token =
-      typeof sessionToken === 'string' && sessionToken.trim().length >= 6
-        ? sessionToken.trim().slice(0, 48)
-        : generateSessionToken();
+    const playerKey = `u_${authUser.id}`;
 
     const room = {
       code,
-      hostId: token,
+      hostId: playerKey,
       started: false,
       winner: null,
       round: 1,
@@ -215,9 +445,10 @@ io.on('connection', (socket) => {
       pickedNumbers: [],
       players: [
         {
-          id: token,
+          id: playerKey,
+          dbUserId: authUser.id,
           socketId: socket.id,
-          name: cleanName,
+          name: authUser.displayName,
           connected: true,
           disconnectTimer: null,
           board: null,
@@ -229,20 +460,25 @@ io.on('connection', (socket) => {
     rooms.set(code, room);
     socket.join(code);
     socket.data.roomCode = code;
-    socket.data.sessionToken = token;
+    socket.data.playerKey = playerKey;
 
     socket.emit('session_bound', {
       roomCode: code,
-      sessionToken: token,
+      playerKey,
       board: null
     });
     broadcastRoomState(code);
   });
 
-  socket.on('join_room', ({ roomCode, playerName, sessionToken }) => {
+  socket.on('join_room', ({ roomCode }) => {
+    const authUser = socket.data.authUser;
+    if (!authUser) {
+      socket.emit('auth_error', 'Önce giriş yapmalısın.');
+      return;
+    }
+
     removePlayerExplicitly(socket);
     const code = String(roomCode || '').trim().toUpperCase();
-    const cleanName = String(playerName || '').trim().slice(0, 24);
     const room = rooms.get(code);
 
     if (!room) {
@@ -250,39 +486,32 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Aynı oturum anahtarıyla yeniden bağlanma kontrolü
-    if (typeof sessionToken === 'string' && sessionToken.trim()) {
-      const existing = room.players.find((p) => p.id === sessionToken.trim());
-      if (existing) {
-        if (existing.disconnectTimer) {
-          clearTimeout(existing.disconnectTimer);
-          existing.disconnectTimer = null;
-        }
-        existing.socketId = socket.id;
-        existing.connected = true;
-        if (cleanName) {
-          existing.name = cleanName;
-        }
-        existing.markedCount = computeMarkedCount(existing.board, room.pickedNumbers);
+    const playerKey = `u_${authUser.id}`;
+    const existing = room.players.find((p) => p.id === playerKey);
 
-        socket.join(code);
-        socket.data.roomCode = code;
-        socket.data.sessionToken = existing.id;
-
-        socket.emit('session_bound', {
-          roomCode: code,
-          sessionToken: existing.id,
-          board: existing.board
-        });
-        broadcastRoomState(code);
-        return;
+    if (existing) {
+      if (existing.disconnectTimer) {
+        clearTimeout(existing.disconnectTimer);
+        existing.disconnectTimer = null;
       }
-    }
+      existing.socketId = socket.id;
+      existing.connected = true;
+      existing.name = authUser.displayName;
+      existing.markedCount = computeMarkedCount(existing.board, room.pickedNumbers);
 
-    if (!cleanName) {
-      socket.emit('error_msg', 'Lütfen oyuncu adını gir.');
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.playerKey = playerKey;
+
+      socket.emit('session_bound', {
+        roomCode: code,
+        playerKey,
+        board: existing.board
+      });
+      broadcastRoomState(code);
       return;
     }
+
     if (room.started) {
       socket.emit('error_msg', 'Oyun zaten başladı, yeni bir Tombalo masası açabilirsin.');
       return;
@@ -292,11 +521,11 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const token = generateSessionToken();
     room.players.push({
-      id: token,
+      id: playerKey,
+      dbUserId: authUser.id,
       socketId: socket.id,
-      name: cleanName,
+      name: authUser.displayName,
       connected: true,
       disconnectTimer: null,
       board: null,
@@ -305,21 +534,21 @@ io.on('connection', (socket) => {
 
     socket.join(code);
     socket.data.roomCode = code;
-    socket.data.sessionToken = token;
+    socket.data.playerKey = playerKey;
 
     socket.emit('session_bound', {
       roomCode: code,
-      sessionToken: token,
+      playerKey,
       board: null
     });
     broadcastRoomState(code);
   });
 
   socket.on('submit_board', ({ numbers }) => {
+    const authUser = socket.data.authUser;
     const code = socket.data.roomCode;
-    const token = socket.data.sessionToken;
     const room = rooms.get(code);
-    if (!room || room.winner) return;
+    if (!authUser || !room || room.winner) return;
 
     if (room.started) {
       socket.emit('error_msg', 'Oyun başladıktan sonra 5x5 tablo değiştirilemez.');
@@ -341,25 +570,25 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const player = room.players.find((p) => p.id === token);
+    const playerKey = `u_${authUser.id}`;
+    const player = room.players.find((p) => p.id === playerKey);
     if (!player) return;
 
     player.board = numbers;
     player.markedCount = computeMarkedCount(numbers, room.pickedNumbers);
 
     if (player.markedCount === 25 && room.started && !room.winner) {
-      clearRoomTurnTimer(room);
-      room.winner = { id: player.id, name: player.name };
+      declareWinner(code, player);
     }
 
     broadcastRoomState(code);
   });
 
   socket.on('start_game', () => {
+    const authUser = socket.data.authUser;
     const code = socket.data.roomCode;
-    const token = socket.data.sessionToken;
     const room = rooms.get(code);
-    if (!room || room.hostId !== token) return;
+    if (!authUser || !room || room.hostId !== `u_${authUser.id}`) return;
 
     if (room.players.length < 2 || room.players.length > 8) {
       socket.emit('error_msg', 'Tombalo için en az 2, en fazla 8 oyuncu olmalı.');
@@ -411,13 +640,14 @@ io.on('connection', (socket) => {
   });
 
   socket.on('pick_number', ({ number }) => {
+    const authUser = socket.data.authUser;
     const code = socket.data.roomCode;
-    const token = socket.data.sessionToken;
     const room = rooms.get(code);
-    if (!room || !room.started || room.winner) return;
+    if (!authUser || !room || !room.started || room.winner) return;
 
+    const playerKey = `u_${authUser.id}`;
     const currentPlayer = room.players[room.turnIndex];
-    if (!currentPlayer || currentPlayer.id !== token) {
+    if (!currentPlayer || currentPlayer.id !== playerKey) {
       socket.emit('error_msg', 'Şu an senin sıran değil.');
       return;
     }
@@ -434,13 +664,13 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     const code = socket.data.roomCode;
-    const token = socket.data.sessionToken;
-    if (!code || !token) return;
+    const playerKey = socket.data.playerKey;
+    if (!code || !playerKey) return;
 
     const room = rooms.get(code);
     if (!room) return;
 
-    const player = room.players.find((p) => p.id === token);
+    const player = room.players.find((p) => p.id === playerKey);
     if (!player) return;
 
     player.connected = false;
@@ -453,7 +683,7 @@ io.on('connection', (socket) => {
     player.disconnectTimer = setTimeout(() => {
       const currentRoom = rooms.get(code);
       if (!currentRoom) return;
-      const idx = currentRoom.players.findIndex((p) => p.id === token && !p.connected);
+      const idx = currentRoom.players.findIndex((p) => p.id === playerKey && !p.connected);
       if (idx === -1) return;
 
       currentRoom.players.splice(idx, 1);
@@ -463,7 +693,7 @@ io.on('connection', (socket) => {
         return;
       }
 
-      if (currentRoom.hostId === token) {
+      if (currentRoom.hostId === playerKey) {
         currentRoom.hostId = currentRoom.players[0].id;
       }
 
@@ -482,6 +712,13 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Tombalo sunucusu ${PORT} portunda çalışıyor`);
-});
+initDatabase()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`Tombalo sunucusu ${PORT} portunda çalışıyor`);
+    });
+  })
+  .catch((err) => {
+    console.error('Veritabanı başlatma hatası:', err.message);
+    process.exit(1);
+  });
