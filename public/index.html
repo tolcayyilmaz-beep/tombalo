@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Tombalo — Online Tek Ekran</title>
+  <title>Tombalo — Yılbaşı Özel</title>
   <style>
     * {
       box-sizing: border-box;
@@ -24,10 +24,34 @@
       padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
       display: flex;
       justify-content: center;
+      transition: background 0.35s ease;
     }
-    .app-shell {
+    body.festive-theme {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(220, 38, 38, 0.28), transparent 44%),
+        radial-gradient(circle at 82% 18%, rgba(22, 163, 74, 0.26), transparent 46%),
+        radial-gradient(circle at 50% 92%, rgba(250, 204, 21, 0.14), transparent 50%),
+        linear-gradient(160deg, #091326 0%, #111d35 52%, #0a1924 100%);
+    }
+
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
       width: 100%;
-      max-width: 760px;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      display: none;
+    }
+    body.festive-theme #snowCanvas {
+      display: block;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 780px;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -40,18 +64,44 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 4px 8px;
+      padding: 4px 10px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 10px;
       flex-shrink: 0;
+    }
+    body.festive-theme .top-bar {
+      background: rgba(20, 30, 52, 0.9);
+      border-color: rgba(248, 113, 113, 0.45);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     }
     .brand-title {
       font-size: clamp(16px, 4.2vw, 20px);
       font-weight: 900;
       color: #38bdf8;
       letter-spacing: -0.4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
+    body.festive-theme .brand-title {
+      color: #fef08a;
+      text-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+    }
+    .festive-badge {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #dc2626, #16a34a);
+      color: #ffffff;
+      letter-spacing: 0.4px;
+      display: none;
+    }
+    body.festive-theme .festive-badge {
+      display: inline-block;
+    }
+
     .top-right {
       display: flex;
       align-items: center;
@@ -60,15 +110,16 @@
     .online-pill {
       font-size: 11px;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 8px;
       background: #052e16;
       border: 1px solid #22c55e;
       color: #86efac;
-      display: inline-flex;
+      display: none;
       align-items: center;
       gap: 5px;
     }
+    .online-pill.show { display: inline-flex; }
     .online-dot {
       width: 7px;
       height: 7px;
@@ -78,12 +129,12 @@
     }
     .user-pill {
       font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
+      font-weight: 800;
+      padding: 3px 9px;
       border-radius: 8px;
       background: #0f172a;
       border: 1px solid #475569;
-      color: #cbd5e1;
+      color: #e2e8f0;
       display: none;
     }
     .user-pill.show { display: inline-block; }
@@ -100,22 +151,50 @@
       margin: auto 0;
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 16px;
+      padding: 15px;
       display: none;
       gap: 10px;
       width: 100%;
+    }
+    body.festive-theme .panel-card {
+      background: rgba(18, 28, 48, 0.92);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .panel-card.active { display: grid; }
     .panel-card h2 {
       margin: 0;
       font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .panel-sub {
       margin: 0;
       font-size: 12px;
-      color: #94a3b8;
+      color: #cbd5e1;
     }
+    .festive-lights {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 8px 2px 8px;
+    }
+    .bulb {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      animation: twinkle 1.8s infinite alternate ease-in-out;
+    }
+    .bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation-delay: 0s; }
+    .bulb:nth-child(4n+2) { background: #22c55e; box-shadow: 0 0 8px #22c55e; animation-delay: 0.4s; }
+    .bulb:nth-child(4n+3) { background: #facc15; box-shadow: 0 0 8px #facc15; animation-delay: 0.8s; }
+    .bulb:nth-child(4n+4) { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation-delay: 1.2s; }
+    @keyframes twinkle {
+      0% { opacity: 0.45; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1.15); }
+    }
+
     .stack-fields {
       display: grid;
       gap: 8px;
@@ -131,6 +210,32 @@
       gap: 8px;
       margin-top: 2px;
     }
+    .remember-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #e2e8f0;
+      padding: 2px 2px;
+    }
+    .remember-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+    }
+    .remember-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      min-height: 16px;
+      margin: 0;
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+
     .lobby-header-row {
       display: flex;
       align-items: center;
@@ -138,10 +243,38 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .create-room-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-switch {
+      display: inline-flex;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mode-opt {
+      min-height: 34px;
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .mode-opt.active {
+      background: #dc2626;
+      color: #ffffff;
+    }
     .rooms-box {
       display: grid;
       gap: 6px;
-      max-height: 46dvh;
+      max-height: 44dvh;
       overflow-y: auto;
       padding-right: 2px;
     }
@@ -152,7 +285,7 @@
       gap: 8px;
       padding: 10px 12px;
       border-radius: 10px;
-      background: #0f172a;
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid #334155;
     }
     .room-item-meta {
@@ -165,6 +298,19 @@
       font-size: 14px;
       font-weight: 800;
       color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #64748b;
+      color: #fde047;
     }
     .room-item-sub {
       font-size: 11px;
@@ -191,18 +337,18 @@
       text-align: center;
       padding: 18px 10px;
       font-size: 13px;
-      color: #94a3b8;
-      background: #0f172a;
-      border: 1px dashed #334155;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px dashed rgba(250, 204, 21, 0.4);
       border-radius: 10px;
     }
 
     input, button {
-      min-height: 42px;
+      min-height: 40px;
       padding: 8px 12px;
       border-radius: 9px;
       border: 1px solid #475569;
-      font-size: 15px;
+      font-size: 14px;
       background: #0f172a;
       color: #f8fafc;
       touch-action: manipulation;
@@ -219,13 +365,12 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-green { background: #16a34a; border-color: #22c55e; }
     .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-red { background: #dc2626; border-color: #ef4444; }
+    .btn-red:hover:not(:disabled) { background: #b91c1c; }
+    .btn-amber { background: #d97706; border-color: #f59e0b; }
+    .btn-amber:hover:not(:disabled) { background: #b45309; }
     .btn-slate { background: #334155; border-color: #64748b; }
     .btn-slate:hover:not(:disabled) { background: #475569; }
-    .btn-locked {
-      background: #334155 !important;
-      border-color: #64748b !important;
-      color: #cbd5e1 !important;
-    }
     .status-note {
       margin: 0;
       font-size: 12px;
@@ -261,9 +406,9 @@
     }
     .turn-banner {
       flex: 1;
-      font-size: clamp(12px, 3.4vw, 15px);
+      font-size: clamp(12px, 3.3vw, 14px);
       font-weight: 700;
-      padding: 6px 10px;
+      padding: 5px 10px;
       border-radius: 8px;
       background: #172554;
       border: 1px solid #3b82f6;
@@ -282,15 +427,15 @@
       color: #dcfce7;
     }
     .start-mini-btn {
-      min-height: 32px;
-      padding: 4px 12px;
-      font-size: 13px;
+      min-height: 30px;
+      padding: 3px 12px;
+      font-size: 12px;
       flex-shrink: 0;
     }
     .timer-pill {
       font-size: 12px;
       font-weight: 900;
-      padding: 5px 8px;
+      padding: 4px 8px;
       border-radius: 8px;
       background: #0f172a;
       border: 1px solid #475569;
@@ -349,8 +494,9 @@
       border-radius: 999px;
     }
 
+    /* 1 - 80 Rakam Havuzu (10 sütun x 8 satır) */
     .pool-card {
-      flex: 1;
+      flex: 1.28;
       min-height: 0;
       background: #1e293b;
       border: 1px solid #334155;
@@ -368,6 +514,7 @@
       justify-content: space-between;
       align-items: center;
       flex-shrink: 0;
+      gap: 6px;
     }
     .legend-hint {
       display: inline-flex;
@@ -388,22 +535,26 @@
       min-height: 0;
       display: grid;
       grid-template-columns: repeat(10, 1fr);
-      grid-template-rows: repeat(5, 1fr);
-      gap: 4px;
+      grid-template-rows: repeat(8, 1fr);
+      gap: 3px;
     }
     .pool-btn {
       min-height: 0;
       height: 100%;
       width: 100%;
       padding: 0;
-      border-radius: 6px;
+      border-radius: 5px;
       background: #334155;
       border: 1px solid #475569;
-      font-size: clamp(11px, 3.1vw, 14px);
+      font-size: clamp(10px, 2.7vw, 13px);
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    .pool-btn.building-mode {
+      border-color: #38bdf8;
+      cursor: pointer;
     }
     .pool-btn.my-card {
       background: #7f1d1d;
@@ -425,8 +576,9 @@
       text-decoration: none;
     }
 
+    /* 6 x 4 = 24 Rakamlık Kart Bölümü */
     .board-card {
-      flex: 1.15;
+      flex: 0.92;
       min-height: 0;
       background: #1e293b;
       border: 1px solid #334155;
@@ -440,13 +592,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 5px;
       flex-shrink: 0;
+      flex-wrap: wrap;
     }
     .board-title {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 800;
-      color: #e2e8f0;
+      color: #cbd5e1;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -464,14 +617,14 @@
     .board-actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       margin-left: auto;
     }
     .mini-action-btn {
-      min-height: 28px;
-      padding: 3px 10px;
-      font-size: 12px;
-      border-radius: 7px;
+      min-height: 26px;
+      padding: 2px 8px;
+      font-size: 11px;
+      border-radius: 6px;
     }
     .board-wrapper {
       flex: 1;
@@ -481,14 +634,14 @@
       justify-content: center;
     }
     .board-grid {
+      width: 100%;
+      max-width: 520px;
       height: 100%;
       max-height: 100%;
-      aspect-ratio: 1;
-      max-width: 100%;
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      grid-template-rows: repeat(5, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 4px;
     }
     .cell {
       min-height: 0;
@@ -497,12 +650,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 8px;
-      font-size: clamp(14px, 4.2vw, 20px);
+      border-radius: 6px;
+      font-size: clamp(11px, 3.1vw, 15px);
       font-weight: 800;
       background: #0f172a;
-      border: 2px solid #475569;
+      border: 1.5px solid #475569;
       user-select: none;
+    }
+    .cell.removable {
+      cursor: pointer;
+      border-color: #38bdf8;
     }
     .cell.marked {
       background: #166534;
@@ -605,8 +762,8 @@
       flex-shrink: 0;
     }
     .end-btn {
-      min-height: 32px;
-      padding: 4px 10px;
+      min-height: 30px;
+      padding: 3px 10px;
       font-size: 12px;
       border-radius: 8px;
     }
@@ -616,7 +773,8 @@
     }
   </style>
 </head>
-<body>
+<body class="festive-theme">
+  <canvas id="snowCanvas"></canvas>
   <canvas id="confettiCanvas"></canvas>
 
   <div id="winnerSpotlight">
@@ -633,7 +791,10 @@
 
   <div class="app-shell">
     <div class="top-bar">
-      <div class="brand-title">TOMBALO</div>
+      <div class="brand-title">
+        <span>TOMBALO</span>
+        <span class="festive-badge">YILBAŞI ÖZEL</span>
+      </div>
       <div class="top-right">
         <div id="onlinePill" class="online-pill">
           <span class="online-dot"></span>
@@ -644,23 +805,39 @@
       </div>
     </div>
 
-    <!-- 1. Ekran: Giriş Ekranı -->
+    <!-- 1. Ekran: Yılbaşı Temalı Giriş Ekranı -->
     <div class="panel-card active" id="loginCard">
-      <h2>Giriş Yap</h2>
-      <p class="panel-sub">Kullanıcı adı ve şifrenle giriş yap veya yeni hesap oluştur.</p>
+      <div class="festive-lights">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+      </div>
+      <h2>Yılbaşı Masasına Giriş Yap</h2>
+      <p class="panel-sub">Kullanıcı adı ve şifrenle giriş yap veya yeni yıl hesabı oluştur.</p>
       <div class="stack-fields">
         <input id="loginUsername" type="text" placeholder="Kullanıcı adı" maxlength="8" autocomplete="username" />
         <input id="loginPassword" type="password" placeholder="Şifre" maxlength="48" autocomplete="current-password" />
       </div>
+      <div class="remember-row">
+        <label class="remember-label" for="rememberMeCheck">
+          <input id="rememberMeCheck" type="checkbox" />
+          <span>Beni Hatırla</span>
+        </label>
+      </div>
       <div class="btn-row">
         <button id="loginBtn" class="btn-green">Giriş Yap</button>
-        <button id="openRegisterBtn" class="btn-slate">Kayıt Ol</button>
+        <button id="openRegisterBtn" class="btn-red">Kayıt Ol</button>
       </div>
       <p id="loginErrorText" class="status-note err"></p>
     </div>
 
-    <!-- 2. Ekran: Kayıt Ol Ekranı -->
+    <!-- 2. Ekran: Yılbaşı Temalı Kayıt Ol Ekranı -->
     <div class="panel-card" id="registerCard">
+      <div class="festive-lights">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+      </div>
       <h2>Yeni Hesap Oluştur</h2>
       <p class="panel-sub">Kullanıcı adı 2–8 karakter olmalıdır; kayıt tarih ve saatin veritabanına kaydedilir.</p>
       <div class="stack-fields">
@@ -682,14 +859,25 @@
       <p id="registerErrorText" class="status-note err"></p>
     </div>
 
-    <!-- 3. Ekran: Aktif Odalar Lobisi -->
+    <!-- 3. Ekran: Yılbaşı Temalı Aktif Odalar Lobisi -->
     <div class="panel-card" id="lobbyCard">
+      <div class="festive-lights">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+      </div>
       <div class="lobby-header-row">
         <div>
-          <h2>Aktif Odalar</h2>
-          <p class="panel-sub">Açık bir odaya tıkla veya yeni oda kur.</p>
+          <h2>Aktif Yılbaşı Odaları</h2>
+          <p class="panel-sub">Açık bir odaya katıl veya oyun modunu seçip yeni oda kur.</p>
         </div>
-        <button id="createRoomBtn" class="btn-green">Yeni Oda Kur</button>
+        <div class="create-room-controls">
+          <div class="mode-switch" role="group" aria-label="Oda Modu">
+            <button type="button" id="modeManualBtn" class="mode-opt active">Manuel</button>
+            <button type="button" id="modeAutoBtn" class="mode-opt">Otomatik (5sn)</button>
+          </div>
+          <button id="createRoomBtn" class="btn-green">Yeni Oda Kur</button>
+        </div>
       </div>
       <div class="rooms-box" id="roomsListBox"></div>
       <p id="lobbyErrorText" class="status-note err"></p>
@@ -716,9 +904,9 @@
 
       <div class="pool-card">
         <div class="section-label">
-          <span>1 – 50 RAKAM HAVUZU</span>
+          <span id="poolHeaderTitle">1 – 80 RAKAM HAVUZU</span>
           <span class="legend-hint"><span class="legend-dot"></span>Kartındaki Rakam</span>
-          <span id="pickedCountLabel">0 / 50</span>
+          <span id="pickedCountLabel">0 / 80</span>
         </div>
         <div class="pool-grid" id="poolGrid"></div>
       </div>
@@ -726,9 +914,11 @@
       <div class="board-card">
         <div class="board-toolbar">
           <span class="board-title">
+            <span id="cardProgressLabel">Kart: 0/24</span>
             <span id="oneAwayBadge" class="one-away-banner-pill">TOMBALO'YA 1 KALA!</span>
           </span>
           <div class="board-actions">
+            <button id="manualBuildBtn" class="btn-amber mini-action-btn">Kendin Seç</button>
             <button id="randomBoardBtn" class="btn-slate mini-action-btn">Rastgele Doldur</button>
             <button id="readyBtn" class="btn-green mini-action-btn" disabled>Hazırım</button>
           </div>
@@ -742,13 +932,19 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
+    const BOARD_SIZE = 24;
+    const POOL_MAX = 80;
+    const REMEMBER_STORAGE_KEY = 'tombalo_remember_credentials_v1';
+
     const socket = io();
     let authUser = null;
     let myPlayerKey = null;
     let state = null;
     let availableRooms = [];
-    let myBoard = Array(25).fill(null);
+    let selectedCreateMode = 'manual';
+    let myBoard = Array(BOARD_SIZE).fill(null);
     let myReady = false;
+    let manualSelectionMode = false;
     let flashTimer = null;
     let winnerTimer = null;
     let countdownInterval = null;
@@ -757,12 +953,14 @@
     let lastAnnouncedWinner = null;
     let lastTurnId = null;
     let lastRound = 1;
+    let autoLoginAttempted = false;
 
     const urlParams = new URLSearchParams(window.location.search);
     const inviteRoomCode = (urlParams.get('room') || '').trim().toUpperCase();
 
     const loginUsernameInput = document.getElementById('loginUsername');
     const loginPasswordInput = document.getElementById('loginPassword');
+    const rememberMeCheck = document.getElementById('rememberMeCheck');
     const loginErrorText = document.getElementById('loginErrorText');
 
     const regUsernameInput = document.getElementById('regUsername');
@@ -773,6 +971,92 @@
     const usernameCheckText = document.getElementById('usernameCheckText');
     const registerErrorText = document.getElementById('registerErrorText');
     const lobbyErrorText = document.getElementById('lobbyErrorText');
+
+    /* Yılbaşı Kar Yağışı Efekti (Giriş + Ana Ekran) */
+    (function initSnowfall() {
+      const canvas = document.getElementById('snowCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let flakes = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      flakes = Array.from({ length: 65 }, () => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        r: 1.4 + Math.random() * 2.6,
+        vy: 0.6 + Math.random() * 1.4,
+        vx: (Math.random() - 0.5) * 0.6,
+        alpha: 0.35 + Math.random() * 0.55
+      }));
+
+      function drawSnow() {
+        if (document.body.classList.contains('festive-theme')) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const f of flakes) {
+            f.x += f.vx;
+            f.y += f.vy;
+            if (f.y > canvas.height) {
+              f.y = -6;
+              f.x = Math.random() * canvas.width;
+            }
+            if (f.x > canvas.width) f.x = 0;
+            if (f.x < 0) f.x = canvas.width;
+
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(drawSnow);
+      }
+      requestAnimationFrame(drawSnow);
+    })();
+
+    function loadRememberedCredentials() {
+      try {
+        const raw = localStorage.getItem(REMEMBER_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username && parsed.password) {
+          loginUsernameInput.value = parsed.username;
+          loginPasswordInput.value = parsed.password;
+          rememberMeCheck.checked = true;
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function saveRememberedCredentials(username, password) {
+      try {
+        if (rememberMeCheck.checked) {
+          localStorage.setItem(
+            REMEMBER_STORAGE_KEY,
+            JSON.stringify({ username: String(username || '').trim(), password: String(password || '') })
+          );
+        } else {
+          localStorage.removeItem(REMEMBER_STORAGE_KEY);
+        }
+      } catch (_) {}
+    }
+
+    const savedCreds = loadRememberedCredentials();
+    socket.on('connect', () => {
+      if (savedCreds && !authUser && !autoLoginAttempted) {
+        autoLoginAttempted = true;
+        socket.emit('auth_login', {
+          username: savedCreds.username,
+          password: savedCreds.password
+        });
+      }
+    });
 
     let audioCtx = null;
     function ensureAudio() {
@@ -935,7 +1219,7 @@
       const remaining = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
       timerPill.classList.add('show');
       timerPill.textContent = `${remaining}s`;
-      timerPill.classList.toggle('urgent', remaining <= 5);
+      timerPill.classList.toggle('urgent', remaining <= (state.mode === 'auto' ? 2 : 5));
     }
 
     if (countdownInterval) clearInterval(countdownInterval);
@@ -949,7 +1233,7 @@
       if (!Array.isArray(availableRooms) || availableRooms.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'empty-rooms';
-        empty.textContent = 'Şu anda aktif oda yok. Yeni Oda Kur butonuna basarak oda açabilirsin.';
+        empty.textContent = 'Şu anda aktif oda yok. Manuel veya Otomatik mod seçerek Yeni Oda Kurabilirsin.';
         box.appendChild(empty);
         return;
       }
@@ -964,6 +1248,11 @@
         const title = document.createElement('div');
         title.className = 'room-item-title';
         title.textContent = `Oda ${r.roomCode} • ${r.hostName}`;
+
+        const modeTag = document.createElement('span');
+        modeTag.className = 'mode-tag';
+        modeTag.textContent = r.mode === 'auto' ? 'Otomatik (5sn)' : 'Manuel';
+        title.appendChild(modeTag);
 
         const sub = document.createElement('div');
         sub.className = 'room-item-sub';
@@ -1002,14 +1291,16 @@
 
     function showAuthPanel(panelId) {
       state = null;
-      myBoard = Array(25).fill(null);
+      myBoard = Array(BOARD_SIZE).fill(null);
       myReady = false;
+      manualSelectionMode = false;
       lastAnnouncedWinner = null;
       lastTurnId = null;
       clearTimeout(flashTimer);
       clearTimeout(winnerTimer);
       if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
 
+      document.body.classList.add('festive-theme');
       document.getElementById('flashOverlay').classList.remove('show');
       document.getElementById('winnerSpotlight').classList.remove('show');
       document.getElementById('confettiCanvas').classList.remove('show');
@@ -1023,10 +1314,18 @@
       document.getElementById('registerCard').classList.remove('active');
       document.getElementById('lobbyCard').classList.remove('active');
 
+      const onlinePill = document.getElementById('onlinePill');
       const userPill = document.getElementById('userPill');
-      if (authUser) {
+
+      if (panelId === 'lobbyCard') {
+        onlinePill.classList.add('show');
+      } else {
+        onlinePill.classList.remove('show');
+      }
+
+      if (authUser && panelId === 'lobbyCard') {
         userPill.classList.add('show');
-        userPill.textContent = `${authUser.username} • ${authUser.wins} Galibiyet`;
+        userPill.textContent = authUser.username;
       } else {
         userPill.classList.remove('show');
       }
@@ -1039,6 +1338,18 @@
       renderPool();
       renderBoard();
     }
+
+    document.getElementById('modeManualBtn').onclick = () => {
+      selectedCreateMode = 'manual';
+      document.getElementById('modeManualBtn').classList.add('active');
+      document.getElementById('modeAutoBtn').classList.remove('active');
+    };
+
+    document.getElementById('modeAutoBtn').onclick = () => {
+      selectedCreateMode = 'auto';
+      document.getElementById('modeAutoBtn').classList.add('active');
+      document.getElementById('modeManualBtn').classList.remove('active');
+    };
 
     document.getElementById('openRegisterBtn').onclick = () => {
       ensureAudio();
@@ -1089,6 +1400,7 @@
     document.getElementById('loginBtn').onclick = () => {
       ensureAudio();
       loginErrorText.textContent = '';
+      saveRememberedCredentials(loginUsernameInput.value, loginPasswordInput.value);
       socket.emit('auth_login', {
         username: loginUsernameInput.value,
         password: loginPasswordInput.value
@@ -1110,18 +1422,49 @@
     document.getElementById('createRoomBtn').onclick = () => {
       ensureAudio();
       lobbyErrorText.textContent = '';
-      socket.emit('create_room');
+      socket.emit('create_room', { mode: selectedCreateMode });
+    };
+
+    function syncBoardToServerIfComplete() {
+      const filled = myBoard.filter((v) => v !== null);
+      if (filled.length === BOARD_SIZE) {
+        socket.emit('submit_board', { numbers: myBoard });
+      }
+    }
+
+    function toggleNumberInCustomBoard(num) {
+      if ((state && state.started) || myReady) return;
+      const existingIdx = myBoard.indexOf(num);
+      if (existingIdx !== -1) {
+        myBoard[existingIdx] = null;
+      } else {
+        const emptyIdx = myBoard.indexOf(null);
+        if (emptyIdx === -1) return;
+        myBoard[emptyIdx] = num;
+      }
+      renderBoard();
+      renderPool();
+      syncBoardToServerIfComplete();
+    }
+
+    document.getElementById('manualBuildBtn').onclick = () => {
+      ensureAudio();
+      if ((state && state.started) || myReady) return;
+      manualSelectionMode = !manualSelectionMode;
+      renderBoard();
+      renderPool();
     };
 
     document.getElementById('randomBoardBtn').onclick = () => {
       ensureAudio();
       if ((state && state.started) || myReady) return;
-      const pool = Array.from({ length: 50 }, (_, i) => i + 1);
+      manualSelectionMode = false;
+      const pool = Array.from({ length: POOL_MAX }, (_, i) => i + 1);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
-      myBoard = pool.slice(0, 25);
+      myBoard = pool.slice(0, BOARD_SIZE);
       myReady = false;
       renderBoard();
       renderPool();
@@ -1131,12 +1474,15 @@
     document.getElementById('readyBtn').onclick = () => {
       ensureAudio();
       if ((state && state.started) || myReady) return;
-      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
+      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === BOARD_SIZE && myBoard.every((v) => v !== null);
       if (!hasFullBoard) return;
+      manualSelectionMode = false;
       myReady = true;
+      document.getElementById('manualBuildBtn').style.display = 'none';
       document.getElementById('randomBoardBtn').style.display = 'none';
       document.getElementById('readyBtn').disabled = true;
       document.getElementById('readyBtn').textContent = 'Hazır ✓';
+      socket.emit('submit_board', { numbers: myBoard });
       socket.emit('set_ready');
     };
 
@@ -1147,8 +1493,9 @@
 
     document.getElementById('restartGameBtn').onclick = () => {
       ensureAudio();
-      myBoard = Array(25).fill(null);
+      myBoard = Array(BOARD_SIZE).fill(null);
       myReady = false;
+      manualSelectionMode = false;
       lastAnnouncedWinner = null;
       lastTurnId = null;
       document.getElementById('winnerSpotlight').classList.remove('show');
@@ -1217,7 +1564,8 @@
     socket.on('session_bound', ({ roomCode, playerKey, board, ready }) => {
       myPlayerKey = playerKey;
       myReady = Boolean(ready);
-      if (Array.isArray(board) && board.length === 25) {
+      manualSelectionMode = false;
+      if (Array.isArray(board) && board.length === BOARD_SIZE) {
         myBoard = board;
       }
       renderBoard();
@@ -1244,7 +1592,7 @@
       const overlay = document.getElementById('flashOverlay');
       document.getElementById('flashNumber').textContent = number;
       document.getElementById('flashBy').textContent = autoPicked
-        ? `Otomatik Seçim: ${pickedBy}`
+        ? `Otomatik: ${pickedBy}`
         : `Seçen: ${pickedBy}`;
       overlay.classList.add('show');
       clearTimeout(flashTimer);
@@ -1256,8 +1604,9 @@
     socket.on('room_state', (nextState) => {
       if (nextState.round && nextState.round !== lastRound) {
         lastRound = nextState.round;
-        myBoard = Array(25).fill(null);
+        myBoard = Array(BOARD_SIZE).fill(null);
         myReady = false;
+        manualSelectionMode = false;
         lastAnnouncedWinner = null;
         lastTurnId = null;
       }
@@ -1274,6 +1623,7 @@
         myPlayerKey &&
         state.started &&
         !state.winner &&
+        state.mode !== 'auto' &&
         state.currentTurnId === myPlayerKey
       );
 
@@ -1281,6 +1631,11 @@
         playYourTurnAlert();
       }
       lastTurnId = state.currentTurnId;
+
+      /* Oda içinde yılbaşı temasını ve online oyuncu bilgisini kapat */
+      document.body.classList.remove('festive-theme');
+      document.getElementById('onlinePill').classList.remove('show');
+      document.getElementById('userPill').classList.remove('show');
 
       document.getElementById('loginCard').classList.remove('active');
       document.getElementById('registerCard').classList.remove('active');
@@ -1297,17 +1652,23 @@
         startBtn.style.display = 'none';
       }
 
+      const manualBtn = document.getElementById('manualBuildBtn');
       const randomBtn = document.getElementById('randomBoardBtn');
       const readyBtn = document.getElementById('readyBtn');
-      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === 25 && myBoard.every((v) => v !== null);
+      const hasFullBoard = Array.isArray(myBoard) && myBoard.length === BOARD_SIZE && myBoard.every((v) => v !== null);
       const isCardLocked = Boolean(state.started) || myReady;
 
       if (isCardLocked) {
+        manualSelectionMode = false;
+        manualBtn.style.display = 'none';
         randomBtn.style.display = 'none';
       } else {
+        manualBtn.style.display = 'inline-block';
+        manualBtn.textContent = manualSelectionMode ? 'Seçimi Bitir' : 'Kendin Seç';
+        manualBtn.className = (manualSelectionMode ? 'btn-red' : 'btn-amber') + ' mini-action-btn';
+
         randomBtn.style.display = 'inline-block';
         randomBtn.disabled = false;
-        randomBtn.classList.remove('btn-locked');
         randomBtn.textContent = 'Rastgele Doldur';
       }
 
@@ -1317,11 +1678,9 @@
         readyBtn.style.display = 'inline-block';
         if (myReady) {
           readyBtn.disabled = true;
-          readyBtn.classList.remove('btn-locked');
           readyBtn.textContent = 'Hazır ✓';
         } else {
           readyBtn.disabled = !hasFullBoard;
-          readyBtn.classList.remove('btn-locked');
           readyBtn.textContent = 'Hazırım';
         }
       }
@@ -1332,7 +1691,7 @@
         const chip = document.createElement('div');
         let chipCls = 'player-chip';
         if (!state.started && p.ready) chipCls += ' ready-chip';
-        if (p.id === state.currentTurnId) chipCls += ' active';
+        if (state.mode !== 'auto' && p.id === state.currentTurnId) chipCls += ' active';
         if (p.oneAway) chipCls += ' one-away';
         chip.className = chipCls;
 
@@ -1358,7 +1717,7 @@
 
       if (state.winner) {
         turnBanner.classList.add('winner');
-        turnBanner.textContent = `KAZANAN: ${state.winner.name}! (25/25)`;
+        turnBanner.textContent = `KAZANAN: ${state.winner.name}! (24/24)`;
         document.getElementById('endWinnerText').textContent = `Kazanan: ${state.winner.name}`;
         endGameBar.classList.add('show');
 
@@ -1370,13 +1729,16 @@
       } else {
         endGameBar.classList.remove('show');
         if (!state.started) {
+          const modeLabel = state.mode === 'auto' ? 'Otomatik Mod' : 'Manuel Mod';
           if (state.allPlayersReady) {
             turnBanner.textContent = isHost
-              ? 'Tüm oyuncular hazır — Başlat tuşuna bas!'
-              : 'Tüm oyuncular hazır — Yönetici başlatıyor...';
+              ? `${modeLabel} • Herkes hazır — Başlat tuşuna bas!`
+              : `${modeLabel} • Herkes hazır — Yönetici başlatıyor...`;
           } else {
-            turnBanner.textContent = `Odada ${state.players.length}/8 oyuncu • Hazır: ${state.readyCount}/${state.players.length}`;
+            turnBanner.textContent = `${modeLabel} • Hazır: ${state.readyCount}/${state.players.length}`;
           }
+        } else if (state.mode === 'auto') {
+          turnBanner.textContent = 'Otomatik Çekiliş • Her 5 saniyede yeni rakam';
         } else {
           if (isMyTurn) turnBanner.classList.add('my-turn');
           turnBanner.textContent = isMyTurn
@@ -1385,7 +1747,7 @@
         }
       }
 
-      document.getElementById('pickedCountLabel').textContent = `${state.pickedNumbers.length} / 50`;
+      document.getElementById('pickedCountLabel').textContent = `${state.pickedNumbers.length} / ${POOL_MAX}`;
 
       updateCountdownDisplay();
       renderPool();
@@ -1396,29 +1758,50 @@
       const poolGrid = document.getElementById('poolGrid');
       poolGrid.innerHTML = '';
       const myBoardSet = new Set(myBoard.filter((v) => v !== null));
-      const canPick = Boolean(
+      const isBuildingCustomCard = Boolean(state && !state.started && !myReady && manualSelectionMode);
+      const canPickDuringGame = Boolean(
         state &&
         state.started &&
         !state.winner &&
+        state.mode !== 'auto' &&
         state.currentTurnId === myPlayerKey
       );
 
-      for (let n = 1; n <= 50; n++) {
+      const poolTitleEl = document.getElementById('poolHeaderTitle');
+      if (poolTitleEl) {
+        poolTitleEl.textContent = isBuildingCustomCard
+          ? 'KARTIN İÇİN HAVUZDAN 24 RAKAM SEÇ'
+          : '1 – 80 RAKAM HAVUZU';
+      }
+
+      for (let n = 1; n <= POOL_MAX; n++) {
         const btn = document.createElement('button');
         const picked = state?.pickedNumbers?.includes(n);
         const onMyCard = myBoardSet.has(n);
 
         let cls = 'pool-btn';
+        if (isBuildingCustomCard) cls += ' building-mode';
         if (onMyCard) cls += ' my-card';
         if (picked) cls += ' picked';
 
         btn.className = cls;
         btn.textContent = n;
-        btn.disabled = !canPick || picked;
-        btn.onclick = () => {
-          ensureAudio();
-          socket.emit('pick_number', { number: n });
-        };
+
+        if (isBuildingCustomCard) {
+          const isFullAndNotSelected = !onMyCard && myBoardSet.size >= BOARD_SIZE;
+          btn.disabled = isFullAndNotSelected;
+          btn.onclick = () => {
+            ensureAudio();
+            toggleNumberInCustomBoard(n);
+          };
+        } else {
+          btn.disabled = !canPickDuringGame || picked;
+          btn.onclick = () => {
+            ensureAudio();
+            socket.emit('pick_number', { number: n });
+          };
+        }
+
         poolGrid.appendChild(btn);
       }
     }
@@ -1427,18 +1810,49 @@
       const boardGrid = document.getElementById('boardGrid');
       boardGrid.innerHTML = '';
       const pickedSet = new Set(state?.pickedNumbers || []);
+      const canEditCells = Boolean(state && !state.started && !myReady);
       let marked = 0;
+      let filledCount = 0;
 
-      myBoard.forEach((val) => {
+      myBoard.forEach((val, idx) => {
+        if (val !== null) filledCount++;
         const cell = document.createElement('div');
         const isMarked = val !== null && pickedSet.has(val);
         if (isMarked) marked++;
-        cell.className = 'cell' + (isMarked ? ' marked' : '');
+
+        let cls = 'cell';
+        if (isMarked) cls += ' marked';
+        if (canEditCells && val !== null) cls += ' removable';
+
+        cell.className = cls;
         cell.textContent = val !== null ? val : '-';
+
+        if (canEditCells && val !== null) {
+          cell.title = 'Kaldırmak için dokun';
+          cell.onclick = () => {
+            ensureAudio();
+            myBoard[idx] = null;
+            renderBoard();
+            renderPool();
+          };
+        }
+
         boardGrid.appendChild(cell);
       });
 
-      document.getElementById('oneAwayBadge').classList.toggle('show', marked === 24 && !state?.winner);
+      const progressEl = document.getElementById('cardProgressLabel');
+      if (progressEl) {
+        progressEl.textContent = state?.started
+          ? `İşaretlenen: ${marked}/${BOARD_SIZE}`
+          : `Kart: ${filledCount}/${BOARD_SIZE}`;
+      }
+
+      const readyBtn = document.getElementById('readyBtn');
+      if (readyBtn && state && !state.started && !myReady) {
+        readyBtn.disabled = filledCount !== BOARD_SIZE;
+      }
+
+      document.getElementById('oneAwayBadge').classList.toggle('show', marked === BOARD_SIZE - 1 && !state?.winner);
     }
 
     renderPool();
