@@ -11,7 +11,7 @@ const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
 const MANUAL_TURN_SECONDS = 20;
-const AUTO_DRAW_SECONDS = 5;
+const AUTO_DRAW_SECONDS = 3;
 const RECONNECT_GRACE_MS = 120000;
 const POOL_MAX_NUMBER = 80;
 const BOARD_SIZE = 24;
@@ -430,16 +430,23 @@ function broadcastRoomState(roomCode) {
     currentTurnId: activePlayer ? activePlayer.id : null,
     currentTurnName: activePlayer ? activePlayer.username : null,
     pickedNumbers: room.pickedNumbers,
-    players: room.players.map((p) => ({
-      id: p.id,
-      username: p.username,
-      isHost: p.id === room.hostId,
-      connected: p.connected !== false,
-      boardReady: Array.isArray(p.board) && p.board.length === BOARD_SIZE,
-      ready: Boolean(p.ready),
-      markedCount: p.markedCount || 0,
-      oneAway: (p.markedCount || 0) === BOARD_SIZE - 1
-    }))
+    players: room.players.map((p) => {
+      const marked = p.markedCount || 0;
+      const remainingCount = Array.isArray(p.board) && p.board.length === BOARD_SIZE
+        ? Math.max(0, BOARD_SIZE - marked)
+        : BOARD_SIZE;
+      return {
+        id: p.id,
+        username: p.username,
+        isHost: p.id === room.hostId,
+        connected: p.connected !== false,
+        boardReady: Array.isArray(p.board) && p.board.length === BOARD_SIZE,
+        ready: Boolean(p.ready),
+        markedCount: marked,
+        remainingCount,
+        oneAway: marked === BOARD_SIZE - 1
+      };
+    })
   });
 }
 
@@ -847,7 +854,7 @@ io.on('connection', (socket) => {
     if (!authUser || !room || !room.started || room.winner) return;
 
     if (room.mode === 'auto') {
-      socket.emit('error_msg', 'Bu masa Otomatik modda; rakamlar 5 saniyede bir otomatik çekilir.');
+      socket.emit('error_msg', 'Bu masa Otomatik modda; rakamlar 3 saniyede bir otomatik çekilir.');
       return;
     }
 
