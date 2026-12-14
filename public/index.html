@@ -35,7 +35,6 @@
       min-height: 0;
     }
 
-    /* Üst Kompakt Başlık */
     .top-bar {
       display: flex;
       align-items: center;
@@ -53,6 +52,22 @@
       color: #38bdf8;
       letter-spacing: -0.4px;
     }
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .user-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      display: none;
+    }
+    .user-pill.show { display: inline-block; }
     .room-pill {
       font-size: 12px;
       font-weight: 800;
@@ -73,19 +88,39 @@
       color: #dcfce7;
     }
 
-    /* Lobi Ekranı */
-    #lobbyCard {
+    .panel-card {
       margin: auto 0;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 14px;
       padding: 16px;
-      display: grid;
+      display: none;
       gap: 10px;
     }
-    #lobbyCard h2 {
+    .panel-card.active { display: grid; }
+    .panel-card h2 {
       margin: 0;
       font-size: 18px;
+    }
+    .panel-sub {
+      margin: 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .stack-fields {
+      display: grid;
+      gap: 8px;
+    }
+    .two-col-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
     }
     .form-group {
       display: grid;
@@ -121,8 +156,14 @@
       border-color: #64748b !important;
       color: #cbd5e1 !important;
     }
+    .status-note {
+      margin: 0;
+      font-size: 12px;
+      min-height: 16px;
+    }
+    .status-note.err { color: #f87171; }
+    .status-note.ok { color: #4ade80; }
 
-    /* Oyun Ekranı - 3 Bölgeli Tek Ekran Düzeni */
     #gameScreen {
       display: none;
       flex: 1;
@@ -130,11 +171,8 @@
       flex-direction: column;
       gap: 6px;
     }
-    #gameScreen.active {
-      display: flex;
-    }
+    #gameScreen.active { display: flex; }
 
-    /* 1. Bölge: Durum, Süre Sayacı ve Oyuncular */
     .status-card {
       background: #1e293b;
       border: 1px solid #334155;
@@ -239,7 +277,6 @@
       border-radius: 999px;
     }
 
-    /* 2. Bölge: 1-50 Rakam Havuzu (10x5 kompakt grid) */
     .pool-card {
       flex: 1;
       min-height: 0;
@@ -316,7 +353,6 @@
       text-decoration: none;
     }
 
-    /* 3. Bölge: 5x5 Tablo */
     .board-card {
       flex: 1.15;
       min-height: 0;
@@ -415,7 +451,6 @@
       color: #dcfce7;
     }
 
-    /* Büyük Rakam Flaş Katmanı */
     #flashOverlay {
       position: fixed;
       inset: 0;
@@ -440,7 +475,6 @@
       color: #e2e8f0;
     }
 
-    /* Konfeti & Kazanan Banner */
     #confettiCanvas {
       position: fixed;
       inset: 0;
@@ -486,7 +520,6 @@
       margin-top: 6px;
     }
 
-    /* Oyun Sonu Kontrol Çubuğu */
     #endGameBar {
       display: none;
       align-items: center;
@@ -519,8 +552,8 @@
       border-radius: 8px;
     }
 
-    @media (max-width: 420px) {
-      .form-group { grid-template-columns: 1fr; }
+    @media (max-width: 480px) {
+      .two-col-fields, .btn-row, .form-group { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -542,24 +575,69 @@
   <div class="app-shell">
     <div class="top-bar">
       <div class="brand-title">TOMBALO</div>
-      <div id="roomPill" class="room-pill" title="Davet linkini kopyalamak için tıkla">
-        Masa: <span id="roomCodeDisplay"></span> • Davet Linki
+      <div class="top-right">
+        <div id="userPill" class="user-pill"></div>
+        <div id="roomPill" class="room-pill" title="Davet linkini kopyalamak için tıkla">
+          Masa: <span id="roomCodeDisplay"></span> • Davet Linki
+        </div>
       </div>
     </div>
 
-    <div id="lobbyCard">
+    <!-- 1. Ekran: Giriş Ekranı -->
+    <div class="panel-card active" id="loginCard">
+      <h2>Giriş Yap</h2>
+      <p class="panel-sub">Kullanıcı adı ve şifrenle giriş yap veya yeni hesap oluştur.</p>
+      <div class="stack-fields">
+        <input id="loginUsername" type="text" placeholder="Kullanıcı adı" maxlength="24" autocomplete="username" />
+        <input id="loginPassword" type="password" placeholder="Şifre" maxlength="48" autocomplete="current-password" />
+      </div>
+      <div class="btn-row">
+        <button id="loginBtn" class="btn-green">Giriş Yap</button>
+        <button id="openRegisterBtn" class="btn-slate">Kayıt Ol</button>
+      </div>
+      <p id="loginErrorText" class="status-note err"></p>
+    </div>
+
+    <!-- 2. Ekran: Kayıt Ol Ekranı -->
+    <div class="panel-card" id="registerCard">
+      <h2>Yeni Hesap Oluştur</h2>
+      <p class="panel-sub">Kullanıcı adı müsaitliği kontrol edilir; kayıt tarih ve saatin veritabanına kaydedilir.</p>
+      <div class="stack-fields">
+        <input id="regUsername" type="text" placeholder="Kullanıcı adı (en az 2 karakter)" maxlength="24" autocomplete="username" />
+        <p id="usernameCheckText" class="status-note"></p>
+        <div class="two-col-fields">
+          <input id="regFirstName" type="text" placeholder="Adı" maxlength="40" autocomplete="given-name" />
+          <input id="regLastName" type="text" placeholder="Soyadı" maxlength="40" autocomplete="family-name" />
+        </div>
+        <div class="two-col-fields">
+          <input id="regPassword" type="password" placeholder="Şifre (en az 4 karakter)" maxlength="48" autocomplete="new-password" />
+          <input id="regPasswordConfirm" type="password" placeholder="Şifre Tekrar" maxlength="48" autocomplete="new-password" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="registerSubmitBtn" class="btn-green">Kaydı Tamamla</button>
+        <button id="backToLoginBtn" class="btn-slate">Giriş Ekranına Dön</button>
+      </div>
+      <p id="registerErrorText" class="status-note err"></p>
+    </div>
+
+    <!-- 3. Ekran: Masa Kur veya Katıl -->
+    <div class="panel-card" id="lobbyCard">
       <h2>Tombalo Masası Kur veya Katıl</h2>
       <div class="form-group">
-        <input id="playerName" type="text" placeholder="Oyuncu adın" maxlength="24" autocomplete="nickname" />
+        <div style="display:flex;align-items:center;font-size:14px;color:#cbd5e1;padding:0 4px;">
+          Yeni bir masa açıp arkadaşlarını davet et:
+        </div>
         <button id="createRoomBtn">Yeni Masa Kur</button>
       </div>
       <div class="form-group">
         <input id="roomCodeInput" type="text" placeholder="Masa Kodu (Örn: A7K9P)" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;" />
         <button id="joinRoomBtn">Masaya Katıl</button>
       </div>
-      <p id="errorText" style="color: #f87171; margin: 0; font-size: 13px;"></p>
+      <p id="lobbyErrorText" class="status-note err"></p>
     </div>
 
+    <!-- 4. Ekran: Tek Ekran Oyun Alanı -->
     <div id="gameScreen">
       <div class="status-card">
         <div class="status-row">
@@ -608,39 +686,38 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const SESSION_STORAGE_KEY = 'tombalo_session_v1';
-
+    let authUser = null;
+    let myPlayerKey = null;
     let state = null;
-    let mySessionToken = null;
     let myBoard = Array(25).fill(null);
     let flashTimer = null;
     let winnerTimer = null;
     let countdownInterval = null;
     let confettiAnimId = null;
+    let usernameCheckTimer = null;
     let lastAnnouncedWinner = null;
     let lastTurnId = null;
     let lastRound = 1;
 
-    function loadSavedSession() {
-      try {
-        const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.roomCode && parsed.sessionToken) return parsed;
-      } catch (_) {}
-      return null;
-    }
+    const urlParams = new URLSearchParams(window.location.search);
+    const inviteRoomCode = (urlParams.get('room') || '').trim().toUpperCase();
 
-    function saveSession(roomCode, sessionToken) {
-      try {
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ roomCode, sessionToken }));
-      } catch (_) {}
-    }
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const loginUsernameInput = document.getElementById('loginUsername');
+    const loginPasswordInput = document.getElementById('loginPassword');
+    const loginErrorText = document.getElementById('loginErrorText');
 
-    function clearSavedSession() {
-      try {
-        localStorage.removeItem(SESSION_STORAGE_KEY);
-      } catch (_) {}
+    const regUsernameInput = document.getElementById('regUsername');
+    const regFirstNameInput = document.getElementById('regFirstName');
+    const regLastNameInput = document.getElementById('regLastName');
+    const regPasswordInput = document.getElementById('regPassword');
+    const regPasswordConfirmInput = document.getElementById('regPasswordConfirm');
+    const usernameCheckText = document.getElementById('usernameCheckText');
+    const registerErrorText = document.getElementById('registerErrorText');
+    const lobbyErrorText = document.getElementById('lobbyErrorText');
+
+    if (inviteRoomCode) {
+      roomCodeInput.value = inviteRoomCode;
     }
 
     function getInviteLink(roomCode) {
@@ -650,18 +727,6 @@
       return `${origin}/?room=${encodeURIComponent(roomCode)}`;
     }
 
-    // URL'deki ?room=KOD parametresini oku
-    const urlParams = new URLSearchParams(window.location.search);
-    const inviteRoomCode = (urlParams.get('room') || '').trim().toUpperCase();
-    const roomCodeInput = document.getElementById('roomCodeInput');
-    const playerNameInput = document.getElementById('playerName');
-    const errorText = document.getElementById('errorText');
-
-    if (inviteRoomCode) {
-      roomCodeInput.value = inviteRoomCode;
-    }
-
-    // Web Audio API Ses Motoru
     let audioCtx = null;
     function ensureAudio() {
       if (!audioCtx) {
@@ -713,8 +778,7 @@
     function playYourTurnAlert() {
       const ctx = ensureAudio();
       if (ctx) {
-        const freqs = [660, 880];
-        freqs.forEach((f, i) => {
+        [660, 880].forEach((f, i) => {
           const t = ctx.currentTime + i * 0.09;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -730,9 +794,7 @@
         });
       }
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        try {
-          navigator.vibrate(90);
-        } catch (_) {}
+        try { navigator.vibrate(90); } catch (_) {}
       }
     }
 
@@ -747,11 +809,9 @@
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, start);
-
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
@@ -759,7 +819,6 @@
       });
     }
 
-    // Konfeti Efekti
     function launchConfetti(durationMs = 3500) {
       const canvas = document.getElementById('confettiCanvas');
       const ctx = canvas.getContext('2d');
@@ -786,7 +845,6 @@
       function tick(now) {
         const elapsed = now - startTime;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-
         for (const p of pieces) {
           p.x += p.vx;
           p.y += p.vy;
@@ -798,7 +856,6 @@
           ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
           ctx.restore();
         }
-
         if (elapsed < durationMs) {
           confettiAnimId = requestAnimationFrame(tick);
         } else {
@@ -807,7 +864,6 @@
           confettiAnimId = null;
         }
       }
-
       confettiAnimId = requestAnimationFrame(tick);
     }
 
@@ -817,7 +873,6 @@
       spotlight.classList.add('show');
       playWinFanfare();
       launchConfetti(3500);
-
       clearTimeout(winnerTimer);
       winnerTimer = setTimeout(() => {
         spotlight.classList.remove('show');
@@ -830,7 +885,6 @@
         timerPill.classList.remove('show', 'urgent');
         return;
       }
-
       const remaining = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
       timerPill.classList.add('show');
       timerPill.textContent = `${remaining}s`;
@@ -840,13 +894,11 @@
     if (countdownInterval) clearInterval(countdownInterval);
     countdownInterval = setInterval(updateCountdownDisplay, 250);
 
-    function resetToLobbyUI() {
+    function showAuthPanel(panelId) {
       state = null;
-      mySessionToken = null;
       myBoard = Array(25).fill(null);
       lastAnnouncedWinner = null;
       lastTurnId = null;
-      clearSavedSession();
       clearTimeout(flashTimer);
       clearTimeout(winnerTimer);
       if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
@@ -857,35 +909,97 @@
       document.getElementById('endGameBar').classList.remove('show');
       document.getElementById('timerPill').classList.remove('show', 'urgent');
       document.getElementById('gameScreen').classList.remove('active');
-      document.getElementById('lobbyCard').style.display = 'grid';
       document.getElementById('roomPill').style.display = 'none';
-      document.getElementById('errorText').textContent = '';
 
+      document.getElementById('loginCard').classList.remove('active');
+      document.getElementById('registerCard').classList.remove('active');
+      document.getElementById('lobbyCard').classList.remove('active');
+
+      const userPill = document.getElementById('userPill');
+      if (authUser) {
+        userPill.classList.add('show');
+        userPill.textContent = `${authUser.displayName} • ${authUser.wins} Galibiyet`;
+      } else {
+        userPill.classList.remove('show');
+      }
+
+      document.getElementById(panelId).classList.add('active');
       renderPool();
       renderBoard();
     }
 
+    document.getElementById('openRegisterBtn').onclick = () => {
+      ensureAudio();
+      loginErrorText.textContent = '';
+      registerErrorText.textContent = '';
+      usernameCheckText.textContent = '';
+      if (loginUsernameInput.value.trim() && !regUsernameInput.value.trim()) {
+        regUsernameInput.value = loginUsernameInput.value.trim();
+        triggerUsernameCheck();
+      }
+      showAuthPanel('registerCard');
+    };
+
+    document.getElementById('backToLoginBtn').onclick = () => {
+      ensureAudio();
+      registerErrorText.textContent = '';
+      loginErrorText.textContent = '';
+      showAuthPanel('loginCard');
+    };
+
+    function triggerUsernameCheck() {
+      const val = regUsernameInput.value.trim();
+      clearTimeout(usernameCheckTimer);
+      if (!val) {
+        usernameCheckText.textContent = '';
+        usernameCheckText.className = 'status-note';
+        return;
+      }
+      if (val.length < 2) {
+        usernameCheckText.textContent = 'Kullanıcı adı en az 2 karakter olmalı.';
+        usernameCheckText.className = 'status-note err';
+        return;
+      }
+      usernameCheckText.textContent = 'Kontrol ediliyor...';
+      usernameCheckText.className = 'status-note';
+      usernameCheckTimer = setTimeout(() => {
+        socket.emit('check_username', { username: val });
+      }, 250);
+    }
+
+    regUsernameInput.addEventListener('input', triggerUsernameCheck);
+
+    document.getElementById('loginBtn').onclick = () => {
+      ensureAudio();
+      loginErrorText.textContent = '';
+      socket.emit('auth_login', {
+        username: loginUsernameInput.value,
+        password: loginPasswordInput.value
+      });
+    };
+
+    document.getElementById('registerSubmitBtn').onclick = () => {
+      ensureAudio();
+      registerErrorText.textContent = '';
+      socket.emit('auth_register', {
+        username: regUsernameInput.value,
+        firstName: regFirstNameInput.value,
+        lastName: regLastNameInput.value,
+        password: regPasswordInput.value,
+        passwordConfirm: regPasswordConfirmInput.value
+      });
+    };
+
     document.getElementById('createRoomBtn').onclick = () => {
       ensureAudio();
-      errorText.textContent = '';
-      const saved = loadSavedSession();
-      socket.emit('create_room', {
-        playerName: playerNameInput.value,
-        sessionToken: saved?.sessionToken || null
-      });
+      lobbyErrorText.textContent = '';
+      socket.emit('create_room');
     };
 
     document.getElementById('joinRoomBtn').onclick = () => {
       ensureAudio();
-      errorText.textContent = '';
-      const code = roomCodeInput.value.trim().toUpperCase();
-      const saved = loadSavedSession();
-      const reuseToken = saved && saved.roomCode === code ? saved.sessionToken : null;
-      socket.emit('join_room', {
-        roomCode: code,
-        playerName: playerNameInput.value,
-        sessionToken: reuseToken
-      });
+      lobbyErrorText.textContent = '';
+      socket.emit('join_room', { roomCode: roomCodeInput.value });
     };
 
     document.getElementById('roomPill').onclick = async () => {
@@ -929,7 +1043,7 @@
 
     document.getElementById('startGameBtn').onclick = () => {
       ensureAudio();
-      errorText.textContent = '';
+      lobbyErrorText.textContent = '';
       socket.emit('start_game');
     };
 
@@ -944,12 +1058,46 @@
 
     document.getElementById('homeMenuBtn').onclick = () => {
       socket.emit('leave_room');
-      resetToLobbyUI();
+      showAuthPanel('lobbyCard');
     };
 
-    socket.on('session_bound', ({ roomCode, sessionToken, board }) => {
-      mySessionToken = sessionToken;
-      saveSession(roomCode, sessionToken);
+    socket.on('username_check_result', ({ available, reason }) => {
+      if (available) {
+        usernameCheckText.textContent = 'Kullanıcı adı uygun.';
+        usernameCheckText.className = 'status-note ok';
+      } else {
+        usernameCheckText.textContent = reason || 'Kullanıcı adı uygun değil.';
+        usernameCheckText.className = 'status-note err';
+      }
+    });
+
+    socket.on('auth_error', (msg) => {
+      loginErrorText.textContent = msg;
+    });
+
+    socket.on('register_error', (msg) => {
+      registerErrorText.textContent = msg;
+    });
+
+    function onAuthenticated(user) {
+      authUser = user;
+      myPlayerKey = `u_${user.id}`;
+      showAuthPanel('lobbyCard');
+      if (inviteRoomCode) {
+        socket.emit('join_room', { roomCode: inviteRoomCode });
+      }
+    }
+
+    socket.on('auth_success', ({ user }) => {
+      onAuthenticated(user);
+    });
+
+    socket.on('register_success', ({ user }) => {
+      onAuthenticated(user);
+    });
+
+    socket.on('session_bound', ({ roomCode, playerKey, board }) => {
+      myPlayerKey = playerKey;
       if (Array.isArray(board) && board.length === 25) {
         myBoard = board;
       }
@@ -957,23 +1105,12 @@
       renderPool();
     });
 
-    socket.on('connect', () => {
-      const saved = loadSavedSession();
-      if (saved && saved.roomCode && saved.sessionToken) {
-        socket.emit('join_room', {
-          roomCode: saved.roomCode,
-          playerName: playerNameInput.value || '',
-          sessionToken: saved.sessionToken
-        });
-      }
-    });
-
     socket.on('returned_lobby', () => {
-      resetToLobbyUI();
+      showAuthPanel('lobbyCard');
     });
 
     socket.on('error_msg', (msg) => {
-      errorText.textContent = msg;
+      lobbyErrorText.textContent = msg;
       alert(msg);
     });
 
@@ -1001,22 +1138,24 @@
 
       const prevTurnId = lastTurnId;
       state = nextState;
-      saveSession(state.roomCode, mySessionToken || loadSavedSession()?.sessionToken || '');
 
       const isMyTurn = Boolean(
-        mySessionToken &&
+        myPlayerKey &&
         state.started &&
         !state.winner &&
-        state.currentTurnId === mySessionToken
+        state.currentTurnId === myPlayerKey
       );
 
-      if (isMyTurn && prevTurnId !== mySessionToken) {
+      if (isMyTurn && prevTurnId !== myPlayerKey) {
         playYourTurnAlert();
       }
       lastTurnId = state.currentTurnId;
 
-      document.getElementById('lobbyCard').style.display = 'none';
+      document.getElementById('loginCard').classList.remove('active');
+      document.getElementById('registerCard').classList.remove('active');
+      document.getElementById('lobbyCard').classList.remove('active');
       document.getElementById('gameScreen').classList.add('active');
+
       const roomPill = document.getElementById('roomPill');
       roomPill.style.display = 'inline-block';
       if (!roomPill.classList.contains('copied')) {
@@ -1026,7 +1165,7 @@
       const startBtn = document.getElementById('startGameBtn');
       const allReady = state.players.length >= 2 && state.players.length <= 8 &&
         state.players.every((p) => p.boardReady);
-      if (state.hostId === mySessionToken && !state.started && !state.winner) {
+      if (state.hostId === myPlayerKey && !state.started && !state.winner) {
         startBtn.style.display = 'inline-block';
         startBtn.disabled = !allReady;
       } else {
@@ -1109,7 +1248,7 @@
         state &&
         state.started &&
         !state.winner &&
-        state.currentTurnId === mySessionToken
+        state.currentTurnId === myPlayerKey
       );
 
       for (let n = 1; n <= 50; n++) {
